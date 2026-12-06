@@ -130,6 +130,12 @@ export function buildDingMessage(event, data) {
       `- 成功：${esc(d.successCount)} 个账号`,
       `- 失败：${esc(d.failedCount)} 个账号`,
     ];
+    // 成功明细：账号多时只列前 10 个，避免消息过长
+    if (Array.isArray(d.succeeded) && d.succeeded.length) {
+      const list = d.succeeded.slice(0, 10).map(esc);
+      const more = d.succeeded.length > 10 ? ` 等 ${d.succeeded.length} 个账号` : "";
+      lines.push(`- 成功明细：${list.join("、")}${more}`);
+    }
     if (d.failed && d.failed.length) {
       lines.push(`- 失败明细：${d.failed.map(esc).join("、")}`);
     }

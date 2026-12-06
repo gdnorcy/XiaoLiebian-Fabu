@@ -128,6 +128,10 @@ async function collectAccounts(accounts, sender) {
       const payload = {
         successCount,
         failedCount,
+        // 成功/失败都带账号真名，便于一眼看清是哪个号
+        succeeded: results
+          .filter((r) => r.success)
+          .map((r) => r.accountName || `${r.group || ""}/${r.platform || ""}`),
         failed: results
           .filter((r) => !r.success)
           .map((r) => r.accountName || `${r.group || ""}/${r.platform || ""}`),

@@ -133,5 +133,33 @@ await t("无 secret 时原样返回 webhook（兼容关键词策略）", () => {
   assert.strictEqual(shared.signWebhookUrl(WEBHOOK, "", 1700000000000), WEBHOOK);
 });
 
+
+console.log("\n=== 6. 同步完成消息含成功明细 ===");
+await t("成功明细显示账号名", () => {
+  const m = shared.buildDingMessage("stats", {
+    successCount: 1, failedCount: 0, succeeded: ["东莞市潮州商会"], failed: [],
+  });
+  assert.ok(m.markdown.text.includes("成功明细"), "应有成功明细行");
+  assert.ok(m.markdown.text.includes("东莞市潮州商会"), "应显示账号真名");
+});
+await t("成功失败都有时两行明细并存", () => {
+  const m = shared.buildDingMessage("stats", {
+    successCount: 1, failedCount: 1, succeeded: ["A号"], failed: ["B号"],
+  });
+  assert.ok(m.markdown.text.includes("成功明细：A号"));
+  assert.ok(m.markdown.text.includes("失败明细：B号"));
+});
+await t("成功超过 10 个只列前 10 并提示总数", () => {
+  const many = Array.from({ length: 15 }, (_, i) => "号" + (i + 1));
+  const m = shared.buildDingMessage("stats", { successCount: 15, failedCount: 0, succeeded: many, failed: [] });
+  assert.ok(m.markdown.text.includes("号10"), "应含第10个");
+  assert.ok(!m.markdown.text.includes("号11"), "不应含第11个");
+  assert.ok(m.markdown.text.includes("等 15 个账号"), "应提示总数");
+});
+await t("无成功明细时不加该行（兼容旧调用）", () => {
+  const m = shared.buildDingMessage("stats", { successCount: 0, failedCount: 1, failed: ["B"] });
+  assert.ok(!m.markdown.text.includes("成功明细"));
+});
+
 console.log(`\n========== ${pass} 通过 / ${fail} 失败 ==========`);
 process.exit(fail ? 1 : 0);
