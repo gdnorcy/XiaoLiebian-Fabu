@@ -23,21 +23,37 @@ const DAY_MS = 86400000;
 
 /** 页面内 fetch 公共封装（每个脚本开头注入） */
 const FETCH_HELPER = `
-  const __get = async (url) => {
-    const res = await fetch(url, { headers: { accept: "application/json, text/plain, */*" }, credentials: "include" });
-    return { status: res.status, json: JSON.parse(await res.text()) };
-  };
-  const __post = async (url, body) => {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json;charset=UTF-8", accept: "application/json, text/plain, */*" },
-      credentials: "include",
-      body: JSON.stringify(body),
-    });
-    return { status: res.status, json: JSON.parse(await res.text()) };
-  };
   const __sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const __num = (v) => Number(v) || 0;
+  // 网络层重试：fetch 抛错（request failed / 连接中断 / 网关抖动）时按退避重试，
+  // 业务错误（拿到 JSON 但 errCode≠0，如登录失效）原样返回，由调用方判断，不重试。
+  const __fetchRetry = async (url, options, label) => {
+    const MAX = 3;
+    let lastErr = "";
+    for (let attempt = 1; attempt <= MAX; attempt++) {
+      try {
+        const res = await fetch(url, options);
+        const text = await res.text();
+        let json;
+        try { json = JSON.parse(text); }
+        catch (e) { throw new Error("响应非 JSON(HTTP " + res.status + ")"); }
+        return { status: res.status, json };
+      } catch (e) {
+        lastErr = (e && e.message) || String(e);
+        if (attempt < MAX) { await __sleep(500 * attempt); continue; }
+        throw new Error((label || "请求") + ": " + lastErr);
+      }
+    }
+  };
+  const __get = async (url) => __fetchRetry(url, {
+    headers: { accept: "application/json, text/plain, */*" }, credentials: "include",
+  }, "get");
+  const __post = async (url, body) => __fetchRetry(url, {
+    method: "POST",
+    headers: { "content-type": "application/json;charset=UTF-8", accept: "application/json, text/plain, */*" },
+    credentials: "include",
+    body: JSON.stringify(body),
+  }, "post");
 `;
 
 const ADAPTERS = {
@@ -230,6 +246,29 @@ const ADAPTERS = {
   // clamp-end
   Object.assign(out.overview, { plays, likes, comments, shares, favorites });
   out.warning = fansWarning; // 粉丝趋势降级提示（会话失效等），无问题为空串
+  // 账号昵称：平台页顶部展示的账号名（微信视频号创作者中心顶部导航）。
+  // 抓不到为空串——昵称是附带能力，不影响主流程
+  try {
+    var __sels = [
+      ".weui-desktop-account__nickname", ".account-nickname", ".user-name",
+      ".nickname", ".wx-header__nickname", ".profile-name", ".account-name",
+      ".weui-desktop__account-name", ".header-nickname", ".js_account_nickname",
+      ".account__nickname", ".FinderNickname", ".finder-nickname",
+    ];
+    for (var __i = 0; __i < __sels.length; __i++) {
+      var __el = document.querySelector(__sels[__i]);
+      if (__el && __el.textContent && __el.textContent.trim()) {
+        out.nickname = __el.textContent.trim();
+        break;
+      }
+    }
+    // 兜底：document.title（部分平台登录后 title 带账号名）
+    if (!out.nickname) {
+      var __t = String(document.title || "").trim();
+      // 「视频号助手」这类平台固定文案不算账号名
+      if (__t && __t.length <= 20 && !/助手|平台|管理|中心/.test(__t)) out.nickname = __t;
+    }
+  } catch (e) {}
   return out;
 })()
     `,

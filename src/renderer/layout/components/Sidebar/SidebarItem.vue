@@ -62,7 +62,7 @@
               :icon-class="child.meta.icon"
             />
             <span v-if="child.meta && child.meta.title">{{
-              child.meta.title
+              accountLabel(child)
             }}</span>
           </el-menu-item>
         </router-link>
@@ -120,6 +120,21 @@ export default {
     }
   },
   methods: {
+    // 账号条目显示名：路由 meta 携带完整账号记录（permission 生成时 ...i 展开），
+    // accountName 优先；平台图标仍按 meta.pt 显示，保持条目排版一致
+    accountLabel(child) {
+      const meta = (child && child.meta) || {};
+      const name = String(meta.accountName || "").trim();
+      if (name) return name;
+      // 回退：phone "分组名-账号名" 取后缀（与账号树显示名规则一致）
+      const phone = String(meta.phone || "");
+      const idx = phone.indexOf("-");
+      if (idx > 0) {
+        const suffix = phone.slice(idx + 1).trim();
+        if (suffix) return suffix;
+      }
+      return String(meta.title || "");
+    },
     resolvePath(...paths) {
       return this.basePath + "/" + paths[0];
     },

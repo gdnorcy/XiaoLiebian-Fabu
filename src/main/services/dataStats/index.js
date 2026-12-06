@@ -56,6 +56,8 @@ async function collectAccounts(accounts, sender) {
         lastCollectAt: Date.now(),
         lastError: data.warning || "",
         workCount: data.works.length,
+        // 平台侧账号昵称（账号改名后随同步自动更新；空表示本次未抓到）
+        ...(data.nickname ? { nickname: data.nickname } : {}),
       });
       results.push({
         group: acc.group,
@@ -64,6 +66,8 @@ async function collectAccounts(accounts, sender) {
         success: true,
         workCount: data.works.length,
         warning: data.warning || "",
+        // 平台侧账号昵称：渲染层据此回填账号树显示名（真名从此全界面生效）
+        nickname: data.nickname || "",
       });
       progress("success");
     } catch (err) {
@@ -127,6 +131,16 @@ function registerDataStatsIpc() {
     return store.readCollectLogs();
   });
 
+  /** 删除某账号的全部统计数据（账号删除时联动清理；目录不存在视为成功） */
+  ipcMain.handle("stats:remove-account", async (_event, args) => {
+    const group = String((args && args.group) || "");
+    const platform = String((args && args.platform) || "");
+    const accountKey = String((args && args.accountKey) || "");
+    if (!group || !platform) return { ok: false, message: "缺少分组或平台" };
+    const removed = store.removeAccount(group, platform, accountKey);
+    return { ok: removed, message: removed ? "" : "统计数据清理失败（不影响账号删除）" };
+  });
+
   /**
    * 发布状态匹配（视频管理「获取状态」）：
    * 输入若干条发布记录，按「分组 × 平台」聚合后各跑一次采集，
@@ -170,6 +184,7 @@ function registerDataStatsIpc() {
           lastCollectAt: Date.now(),
           lastError: data.warning || "",
           workCount: data.works.length,
+          ...(data.nickname ? { nickname: data.nickname } : {}),
         });
         const byTitle = new Map();
         for (const w of data.works || []) {

@@ -200,8 +200,7 @@ import {
   recordGroupOf,
 } from "../../shared/accountIdentity.js";
 import {
-  setAccountLoginFlag,
-  clearAccountLoginFlag,
+  applyLoginProbeResult,
   isAccountLoginFlagSet,
 } from "@/utils/accountLoginFlag";
 
@@ -523,22 +522,17 @@ export default {
         name: accountLoginFlagNameOf(i, i.pt),
       });
       this.taskHandlers.set(taskId, (data) => {
-        const flagName = data.flagName || accountLoginFlagNameOf(i, i.pt);
-        if (data.success) {
-          if (data.result) {
-            setAccountLoginFlag(flagName, data.loginExpiresAtMs);
-            try {
-              document.cookie = data.result;
-            } catch (e) {
-              /* file:// 打包页面对 document.cookie 限制严格，已用 localStorage */
-            }
-          } else {
-            clearAccountLoginFlag(flagName);
+        const fallback = accountLoginFlagNameOf(i, i.pt);
+        const verdict = applyLoginProbeResult(data, fallback);
+        if (verdict === "logged-in" && data.result) {
+          try {
+            document.cookie = data.result;
+          } catch (e) {
+            /* file:// 打包页面对 document.cookie 限制严格，已用 localStorage */
           }
-        } else {
-          clearAccountLoginFlag(flagName);
-          console.error(
-            `[${recordAccountKeyOf(i)}${i.pt}] 登录状态失败:`,
+        } else if (verdict === "probe-failed") {
+          console.warn(
+            `[${recordAccountKeyOf(i)}${i.pt}] 登录态探测异常（保留原标记）:`,
             data.error
           );
         }

@@ -221,10 +221,15 @@ import {
 } from "../../../shared/accountPublishSettings.js";
 import {
   buildAccountPartitionOf,
+  accountLoginFlagNameOf,
   recordGroupOf,
   recordAccountNameOf,
   recordAccountKeyOf,
 } from "../../../shared/accountIdentity.js";
+import {
+  clearAccountLoginFlag,
+  isAccountLoginFlagSet,
+} from "@/utils/accountLoginFlag";
 import { isXhsPlatform } from "../../../shared/xhsPublishPolicy.js";
 
 export default {
@@ -268,22 +273,31 @@ export default {
 
   mounted() {
     this.syncRouteMeta(this.$route);
-    this._autoOpenTimer = setTimeout(() => {
-      this.openLoginWindow();
-    }, 300);
+    this.maybeAutoOpenLogin();
   },
   beforeRouteUpdate(to, _from, next) {
     if (this._autoOpenTimer) clearTimeout(this._autoOpenTimer);
     this.syncRouteMeta(to);
-    this._autoOpenTimer = setTimeout(() => {
-      this.openLoginWindow();
-    }, 300);
+    this.maybeAutoOpenLogin();
     next();
   },
   beforeDestroy() {
     if (this._autoOpenTimer) clearTimeout(this._autoOpenTimer);
   },
   methods: {
+    /**
+     * 进入账号页时：仅当登录标记明确不存在才自动弹登录窗。
+     * 已登录（标记存在且未过期）直接进入设置页，不再打扰用户。
+     * 注意：登录标记是"上次探测的结论"，探测失败时会被保留（见 applyLoginProbeResult），
+     * 因此网络抖动不会误判为未登录而弹窗。
+     */
+    maybeAutoOpenLogin() {
+      const flagName = accountLoginFlagNameOf(this.urldata || {}, this.title);
+      if (isAccountLoginFlagSet(flagName)) return;
+      this._autoOpenTimer = setTimeout(() => {
+        this.openLoginWindow();
+      }, 300);
+    },
     syncRouteMeta(route) {
       this.urldata = route.meta;
       // partition 按账号记录的 accountKey 拼装（老数据回退历史 phone 前缀）
@@ -601,22 +615,57 @@ export default {
         this.opening = false;
       }
     },
+    /**
+     * 删除账号：从账号树移除（真源，localStorage）→ 清登录态标记 →
+     * 联动清理该账号的统计数据目录 → 重建路由。此前误走服务端通用
+     * 「日期文件删除」通道（账号无 date 字段必然失败且静默无反馈）。
+     */
     deleteData() {
-      this.$confirm("此操作将永久删除该数据, 是否继续?", "提示", {
+      this.$confirm("此操作将永久删除该账号, 是否继续?", "提示", {
         confirmButtonText: "确定",
         cancelButtonText: "取消",
         type: "warning",
-      }).then(() => {
-        dataRequest({
-          type: "delete",
-          fileName: "account",
-          item: this.urldata,
-        }).then(() => {
-          this.$message({
-            type: "success",
-            message: "删除成功!",
-          });
-
+      })
+        .then(() => {
+          const record = this.urldata || {};
+          const group = recordGroupOf(record);
+          const platform = this.title;
+          const accountKey = recordAccountKeyOf(record);
+          // 1) 从账号树移除（同一账号可能挂在多个分组下，全部移除）
+          try {
+            const raw = localStorage.getItem("accountTree");
+            const tree = raw ? JSON.parse(raw) : {};
+            let dirty = false;
+            for (const [phone, node] of Object.entries(tree)) {
+              const children = (node && node.children) || [];
+              const next = children.filter(
+                (c) =>
+                  !(
+                  String((c.meta && c.meta.pt) || c.path || "") === platform &&
+                  recordAccountKeyOf(c.meta || c) === accountKey
+                )
+              );
+              if (next.length !== children.length) {
+                tree[phone].children = next;
+                dirty = true;
+              }
+              // 分组下账号清空则移除分组节点
+              if (next.length === 0) delete tree[phone];
+            }
+            if (dirty) localStorage.setItem("accountTree", JSON.stringify(tree));
+          } catch (e) {
+            this.$message.error("账号树清理失败：" + (e.message || e));
+            return;
+          }
+          // 2) 清登录态标记
+          try {
+            clearAccountLoginFlag(accountLoginFlagNameOf(record, platform));
+          } catch (_) {}
+          // 3) 联动清理统计数据目录（失败不阻断删除）
+          ipcRenderer
+            .invoke("stats:remove-account", { group, platform, accountKey })
+            .catch(() => {});
+          this.$message({ type: "success", message: "删除成功!" });
           usePermissionStore()
             .GenerateRoutes()
             .then(() => {
@@ -639,9 +688,10 @@ export default {
                   useAppStore().setData("isRoute", "/");
                 }
               }, 200);
-            });
-        });
-      });
+            })
+            .catch(() => {});
+        })
+        .catch(() => {});
     },
   },
 };

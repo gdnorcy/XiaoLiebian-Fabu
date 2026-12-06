@@ -6,10 +6,7 @@ import VueRouter from "vue-router";
 
 import { constantRouterMap } from "@/router";
 import dataRequest from "@/utils/dataRequest";
-import {
-  setAccountLoginFlag,
-  clearAccountLoginFlag,
-} from "@/utils/accountLoginFlag";
+import { applyLoginProbeResult } from "@/utils/accountLoginFlag";
 import {
   buildGroupOrderMap,
   sortGroupRoutes,
@@ -124,22 +121,19 @@ function addFetchRoute(routes) {
               name: accountLoginFlagNameOf(i, i.pt),
             });
             getCookieTaskHandlers.set(taskId, (data) => {
-              const flagName =
-                data.flagName || accountLoginFlagNameOf(i, i.pt);
-              if (data.success) {
-                if (data.result) {
-                  setAccountLoginFlag(flagName, data.loginExpiresAtMs);
-                  try {
-                    document.cookie = data.result;
-                  } catch (e) {
-                    /* file:// 下 document.cookie 常不可用 */
-                  }
-                } else {
-                  clearAccountLoginFlag(flagName);
+              const fallback = accountLoginFlagNameOf(i, i.pt);
+              const verdict = applyLoginProbeResult(data, fallback);
+              if (verdict === "logged-in" && data.result) {
+                try {
+                  document.cookie = data.result;
+                } catch (e) {
+                  /* file:// 下 document.cookie 常不可用 */
                 }
-              } else {
-                clearAccountLoginFlag(flagName);
-                console.error(`[${accountKey}${i.pt}] 登录状态失败:`, data.error);
+              } else if (verdict === "probe-failed") {
+                console.warn(
+                  `[${accountKey}${i.pt}] 登录态探测异常（保留原标记）:`,
+                  data.error
+                );
               }
             });
           });

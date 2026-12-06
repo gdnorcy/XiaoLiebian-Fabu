@@ -114,9 +114,12 @@ async function collectAccount({ partition, platform, group, accountKey, timeoutM
     // 双通道：抖音官方 CLI（douyin-open-cli）已登录时，作品列表走官方授权接口，
     // 页面窗口只跑轻量粉丝脚本（CLI 未开放粉丝数据）；CLI 不可用则回退全量页面抓取
     let cliWorks = null;
+    let cliNickname = "";
     if (adapter.cliWorks && douyinCli.isLoggedIn()) {
       try {
-        cliWorks = douyinCli.fetchWorksViaCli().works;
+        const cliResult = douyinCli.fetchWorksViaCli();
+        cliWorks = cliResult.works;
+        cliNickname = cliResult.nickname || "";
         console.log(`[dataStats] 抖音作品列表走官方 CLI：${cliWorks.length} 条`);
         // 官方接口未开放播放量（play=0）：保留上次页面采集的 play 值，避免被 0 覆盖
         try {
@@ -151,10 +154,35 @@ async function collectAccount({ partition, platform, group, accountKey, timeoutM
     if (!result || typeof result !== "object") {
       throw new Error("采集脚本未返回有效数据");
     }
+    // 页面通道（视频号等）：顺手从页面 DOM 抓账号昵称（创作者中心头部展示），
+    // 抓不到为空——昵称同步是附带能力，不影响主流程
+    let pageNickname = result.nickname || "";
+    if (!pageNickname && !adapter.cliWorks) {
+      try {
+        pageNickname = await Promise.race([
+          win.webContents.executeJavaScript(
+            `(function(){
+              var sels = ['.weui-desktop-account__nickname','.account-nickname',
+                '.user-name','.nickname','.wx-header__nickname','.profile-name'];
+              for (var i=0;i<sels.length;i++){
+                var el = document.querySelector(sels[i]);
+                if (el && el.textContent && el.textContent.trim()) return el.textContent.trim();
+              }
+              return '';
+            })()`,
+            true
+          ),
+          sleep(3000).then(() => ""),
+        ]);
+      } catch (_) {
+        pageNickname = "";
+      }
+    }
     return {
       overview: result.overview || {},
       fansHistory: Array.isArray(result.fansHistory) ? result.fansHistory : [],
       works: cliWorks || (Array.isArray(result.works) ? result.works : []),
+      nickname: cliNickname || pageNickname || "",
       warning:
         adapter.cliWorks && cliWorks && result.warning
           ? "粉丝趋势走页面接口（官方 CLI 未开放粉丝数据）"

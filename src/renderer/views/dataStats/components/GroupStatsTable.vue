@@ -75,6 +75,13 @@ export default {
       const orderOf = (phone) => tree[phone] && tree[phone].meta && tree[phone].meta.groupOrder;
 
       // 平台 → 账号显示名列表（同平台多账号时行内体现「×N」+ 悬停名单）
+      // 账号树 accountName 优先；同步抓回的昵称（accounts[].meta.nickname）兜底合并，
+      // 平台侧改名后随同步自动跟进
+      const nickByKey = new Map();
+      for (const a of this.accounts) {
+        const n = String((a.meta && a.meta.nickname) || "").trim();
+        if (n) nickByKey.set(`${a.group}/${a.platform}/${a.accountKey || ""}`, n);
+      }
       const accountsByPt = new Map();
       for (const [phone, node] of Object.entries(tree)) {
         for (const c of (node && node.children) || []) {
@@ -82,7 +89,14 @@ export default {
           if (!pt || EXCLUDED.has(pt)) continue;
           const key = `${phone}/${pt}`;
           if (!accountsByPt.has(key)) accountsByPt.set(key, []);
-          accountsByPt.get(key).push(recordAccountNameOf(c.meta || c));
+          const rec = c.meta || c;
+          const name = recordAccountNameOf(rec);
+          const fresh = nickByKey.get(
+            `${rec.group || phone}/${pt}/${String(rec.accountKey || "").trim()}`
+          );
+          // 去重：昵称与 accountName 相同只留一个
+          const label = fresh && fresh !== name ? `${name}（${fresh}）` : name || fresh || "";
+          if (label) accountsByPt.get(key).push(label);
         }
       }
 

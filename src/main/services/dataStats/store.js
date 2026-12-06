@@ -279,6 +279,18 @@ function accountKeyOfPartition(partition, platform) {
     .replace(new RegExp(String(platform || "") + "$"), "");
 }
 
+/** 删除某账号的全部统计数据目录（账号删除时调用；目录不存在静默成功） */
+function removeAccount(group, platform, accountKey) {
+  const dir = accountDir(group, platform, accountKey);
+  try {
+    fs.rmSync(dir, { recursive: true, force: true });
+    return true;
+  } catch (e) {
+    console.warn("[dataStats] 删除账号数据目录失败：", e && e.message);
+    return false;
+  }
+}
+
 module.exports = {
   METRIC_KEYS,
   mergeDaily,
@@ -293,4 +305,5 @@ module.exports = {
   readCollectLogs,
   todayStr,
   accountKeyOfPartition,
+  removeAccount,
 };

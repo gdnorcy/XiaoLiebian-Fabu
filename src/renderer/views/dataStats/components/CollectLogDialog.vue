@@ -68,6 +68,7 @@
 </template>
 
 <script>
+import { friendlyErrorText } from "@/shared/collectError.js";
 import { PT_ICONS } from "../ptIcons";
 import copyToClipboard from "@/utils/copy";
 
@@ -147,12 +148,9 @@ export default {
     ptIcon(platform) {
       return PT_ICONS[platform] || "";
     },
-    // 平台侧错误转友好提示：登录态失效类错误引导重新登录
+    // 平台侧错误转友好提示（统一分类器，登录失效才引导扫码）
     friendlyError(text) {
-      const raw = String(text || "");
-      if (/登录态已失效|NOT_LOGGED_IN/.test(raw)) return "登录态已失效，请重新登录该账号";
-      if (/fans_trend|request failed/i.test(raw)) return "粉丝趋势接口失败（登录态可能已失效），建议重新登录";
-      return raw || "未知错误";
+      return friendlyErrorText(text) || "未知错误";
     },
     copyError(text) {
       if (!text) return;

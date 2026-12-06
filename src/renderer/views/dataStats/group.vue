@@ -47,6 +47,7 @@ import CollectLogDialog from "./components/CollectLogDialog.vue";
 import { PT_ICONS } from "./ptIcons";
 import { dailyToRows } from "./statsUtils";
 import { recordAccountKeyOf } from "@/shared/accountIdentity.js";
+import { friendlyErrorText } from "@/shared/collectError.js";
 import {
   buildCollectAccounts,
   collectAccounts,
@@ -80,30 +81,33 @@ export default {
       return (this.$route.meta && this.$route.meta.accountKey) || "";
     },
     // 账号显示名（同平台多账号时在标题区分；查不到回退 accountKey）
+    // 账号显示名：账号树 accountName（用户备注，身份相关，绝不修改）
+    // + 同步抓回的 meta.nickname（平台真名，仅展示）→ "备注（真名）"
     displayName() {
       const key = this.accountKey;
       if (!key) return "";
+      const fresh = String(this.meta.nickname || "").trim();
+      let name = "";
       try {
         const tree = JSON.parse(localStorage.getItem("accountTree") || "{}");
         for (const node of Object.values(tree)) {
           for (const child of (node && node.children) || []) {
             const record = child.meta || child;
             if (recordAccountKeyOf(record) === recordAccountKeyOf({ accountKey: key })) {
-              const name = String(record.accountName || "").trim();
-              if (name) return name;
+              name = String(record.accountName || "").trim();
+              break;
             }
           }
+          if (name) break;
         }
       } catch (_) {}
-      return "";
+      // 只做展示组合：真名不同时并列显示，不改 accountName / accountKey
+      if (fresh && fresh !== name) return name ? `${name}（${fresh}）` : fresh;
+      return name || fresh || key;
     },
-    // 采集错误转友好提示（如登录态失效引导重新登录）
+    // 采集错误转友好提示（统一分类器，登录失效才引导扫码）
     errorText() {
-      const raw = String(this.meta.lastError || "");
-      if (!raw) return "";
-      if (/登录态已失效|NOT_LOGGED_IN/.test(raw)) return "登录态已失效，请先在「媒体平台管理」重新登录该账号";
-      if (/fans_trend|request failed/i.test(raw)) return "粉丝趋势接口失败（登录态可能已失效），建议重新登录该账号；作品数据不受影响";
-      return raw;
+      return friendlyErrorText(this.meta.lastError);
     },
     ptIcon() {
       return PT_ICONS[this.platform] || "";

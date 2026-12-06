@@ -92,18 +92,20 @@ function archiveRaw(name, obj) {
 const num = (v) => Number(v) || 0;
 
 /**
- * 分页拉取全量作品（video list，Count 上限 30，服务端 Cursor 续翻）。
+ * 分页拉取全量作品 + 账号昵称（video list，Count 上限 30，服务端 Cursor 续翻）。
  * 实测响应结构（2026-12-05 登录后核对）：
  *   { ok:true, data:{ err_no:0, data:{ Cursor, HasMore, AwemeList:[{
  *       ItemInfo:{
  *         BaseInfo:{ Id, CreateTime(秒), Desc, ItemTitle, ... },
  *         ShareInfo:{ Url }, StatisticsInfo:{ DiggCountI64, CommentCountI64,
- *                                            ShareCountI64, CollectCount } } } ] } } }
+ *                                            ShareCountI64, CollectCount } },
+ *       RelatedUserInfo:{ "<id>":{ BaseInfo:{ Nickname, ... } } } } ] } } }
  * 注意：官方接口不返回播放量（play 置 0，由调用方保留历史值）。
- * @returns {{ works: Array, rawFirst: object|null }}
+ * @returns {{ works: Array, nickname: string, rawFirst: object|null }}
  */
 function fetchWorksViaCli() {
   const works = [];
+  let nickname = "";
   let cursor = 0;
   let rawFirst = null;
   for (let guard = 0; guard < 60; guard++) {
@@ -133,13 +135,26 @@ function fetchWorksViaCli() {
         favorite: num(stats.CollectCount),
         fansDelta: 0,
       });
+      // 账号昵称：RelatedUserInfo 各条目 BaseInfo.Nickname（取首个非空）
+      if (!nickname) {
+        const related = it && it.RelatedUserInfo;
+        if (related && typeof related === "object") {
+          for (const v of Object.values(related)) {
+            const n = v && v.BaseInfo && String(v.BaseInfo.Nickname || "").trim();
+            if (n) {
+              nickname = n;
+              break;
+            }
+          }
+        }
+      }
     }
     // 续翻游标：Cursor 为毫秒时间戳上界，HasMore 指示是否还有
     if (!page.HasMore) break;
     cursor = num(page.Cursor);
     if (!cursor || !items.length) break;
   }
-  return { works, rawFirst };
+  return { works, nickname, rawFirst };
 }
 
 module.exports = {
