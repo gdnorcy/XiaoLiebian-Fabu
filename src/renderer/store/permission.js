@@ -20,6 +20,22 @@ import {
 
 const getCookieTaskHandlers = new Map();
 let getCookieListenerBound = false;
+let displayNameListenerBound = false;
+
+/**
+ * 登录成功后主进程抓到平台真名写入 displayName，会发这个事件。
+ * 收到后重建路由/账号树，让侧边栏与账号页立即显示真名（不用等手动刷新）。
+ */
+function ensureDisplayNameUpdatedListener() {
+  if (displayNameListenerBound) return;
+  displayNameListenerBound = true;
+  ipcRenderer.on("display-name-updated", () => {
+    const store = usePermissionStore();
+    store.GenerateRoutes().catch(() => {});
+    // 兜底：Sidebar watcher 的 60ms 折叠/sorting 跳过窗口可能吞掉首次刷新
+    setTimeout(() => store.GenerateRoutes().catch(() => {}), 250);
+  });
+}
 
 function ensureGetCookieDoneListener() {
   if (getCookieListenerBound) return;
@@ -235,3 +251,7 @@ export const usePermissionStore = defineStore({
     },
   },
 });
+
+// 模块加载即绑定：登录成功抓到真名后主进程发事件，这里刷新界面。
+// 不能只在 GenerateRoutes 里绑定——扫码登录时可能还没走过路由生成。
+ensureDisplayNameUpdatedListener();

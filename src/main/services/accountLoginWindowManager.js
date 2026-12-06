@@ -55,12 +55,19 @@ export function registerAccountLoginWindow(win, partition) {
           // 保持未锁定，等扫码后页面变化再重试
           if (!name) {
             grabbing = false;
+            console.log("[displayName] 登录窗未抓到昵称（选择器未命中/页面未就绪），等待下次重试");
             return;
           }
-          captured = true;
-          if (timer) clearInterval(timer);
           const n = writeDisplayName(partition, name);
-          if (n) console.log(`[displayName] 登录窗回填真名: ${name}`);
+          if (n) {
+            captured = true;
+            if (timer) clearInterval(timer);
+            console.log(`[displayName] 登录窗回填真名: ${name}`);
+          } else {
+            // 抓到了但写入失败（partition 未匹配 / 记录未落盘）：不锁定，继续重试
+            grabbing = false;
+            console.warn("[displayName] 抓到昵称但写入失败，继续重试:", partition);
+          }
         })
         .catch(() => {
           grabbing = false;

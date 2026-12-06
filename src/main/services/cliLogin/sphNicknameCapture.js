@@ -10,6 +10,8 @@
  *
  * 调用方在两条登录成功路径上 fire-and-forget 调用，不 await。
  */
+import electron from "electron";
+const { BrowserWindow } = electron || {};
 import { changeData } from "../../server/utils.js";
 import { recordAccountKeyOf, buildAccountPartitionOf } from "../../../shared/accountIdentity.js";
 
@@ -122,6 +124,19 @@ export function writeDisplayName(partition, nickname) {
         if (r && r.success !== false) updated++;
       } catch (_) {}
     }
+  }
+  // 写盘后通知界面重建路由/账号树，否则真名已落库但侧边栏要等下次刷新才显示。
+  // 只发给主窗口（排除登录窗这类临时窗口），失败静默。
+  if (updated) {
+    try {
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (win.isDestroyed()) continue;
+        // 登录窗标题带 partition 前缀，跳过（避免自己刷自己）
+        const t = String(win.getTitle() || "");
+        if (t.includes("账号登录 ")) continue;
+        win.webContents.send("display-name-updated", { partition: part, name });
+      }
+    } catch (_) {}
   }
   return updated;
 }
