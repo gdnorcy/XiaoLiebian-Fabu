@@ -44,7 +44,7 @@
 <script>
 import { cancelAiGenerate, generateAiContent, listAiProviders } from "@/utils/aiContent";
 
-const KIND_LABEL = { title: "标题", body: "正文", tags: "标签" };
+const KIND_LABEL = { title: "标题", body: "正文", tags: "标签", shortTitle: "短标题" };
 /** 发布页选择的 AI 配置，所有「AI 生成」按钮共用；为空或配置已删除时用默认配置 */
 const AI_PROVIDER_STORAGE_KEY = "matrixmedia.ai.selectedProviderId";
 

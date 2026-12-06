@@ -130,13 +130,22 @@
           </div>
         </el-form-item>
         <el-form-item label="视频号短标题">
-          <el-input
-            ref="bt2Input"
-            v-model="form.shortTitle"
-            placeholder="仅视频号使用，选填，建议 6～16 字"
-            @input="onBt2Input"
-            @keydown.native.capture="onBt2Keydown"
-          />
+          <div class="ai-field-row">
+            <el-input
+              ref="bt2Input"
+              v-model="form.shortTitle"
+              placeholder="仅视频号使用，选填，建议 6～16 字"
+              @input="onBt2Input"
+              @keydown.native.capture="onBt2Keydown"
+            />
+            <ai-generate-button
+              :active="metaVisible"
+              kind="shortTitle"
+              label="AI 生成"
+              :get-context="getAiContext"
+              @generated="onAiShortTitle"
+            />
+          </div>
           <p class="bt2-tip">
             <strong>微信视频号</strong
             >会将本项用于「概括视频主要内容」，填写时长度需为 6～16
@@ -925,6 +934,10 @@ export default {
     },
     onAiTitle(value) {
       this.form.bt1 = value;
+    },
+    // 视频号短标题：AI 返回已按 6~16 字清洗，直接写入
+    onAiShortTitle(value) {
+      this.form.shortTitle = String(value || "").slice(0, 16);
     },
     onAiBody(value) {
       this.form.description = String(value || "").slice(0, 2000);

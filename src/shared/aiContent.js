@@ -6,7 +6,7 @@
  * DeepSeek、通义千问（DashScope 兼容模式）、Kimi（Moonshot）、OpenAI 等均可直接使用。
  */
 
-export const AI_GENERATE_KINDS = ["title", "body", "tags", "cover"];
+export const AI_GENERATE_KINDS = ["title", "body", "tags", "cover", "shortTitle"];
 
 /** 设置页「服务商」下拉的预设，选中后自动填入接口地址和推荐模型，用户仍可修改 */
 export const AI_PROVIDER_PRESETS = [
@@ -172,6 +172,12 @@ export function buildGenerateMessages(kind, ctx) {
     task = isArticle
       ? "请为这篇文章写 1 个标题，不超过 30 个字，准确概括主题、有吸引力。只输出标题。"
       : "请为这条短视频写 1 个发布标题，不超过 30 个字，口语化、有吸引力，可以包含 1 个 emoji，不要带 # 话题。只输出标题。";
+  } else if (kind === "shortTitle") {
+    // 微信视频号「短标题」：6~16 字，概括视频主要内容，不能含任何标点符号
+    task =
+      "请为这条短视频写 1 个微信视频号短标题，用于概括视频主要内容。" +
+      "严格要求：长度 6~16 个汉字，不要包含任何标点符号、空格、emoji、话题符号或引号，" +
+      "直接输出短标题文字本身，不要解释。";
   } else if (kind === "body") {
     task = isArticle
       ? "请写一篇结构清晰的文章正文，使用 Markdown，包含小标题，800～1500 字。只输出正文。"
@@ -305,10 +311,30 @@ export function parseCover(text) {
   return out;
 }
 
+/**
+ * 解析视频号短标题：去标点、去空白，校验 6~16 字。
+ * 清洗规则与后台填写时（upLoad/sph.js）一致，避免生成完又被替换成空格。
+ */
+function parseShortTitle(text) {
+  let t = stripModelNoise(text);
+  // 去掉 markdown 标题符、井号、引号
+  t = t.replace(/^[#\s]+/, "").replace(/^["'“”‘’《》「」【】]+|["'“”‘’《》「」【】]+$/g, "");
+  // 去掉所有标点与空白（与后台清洗保持一致的字符集，外加常见中文标点）
+  t = t.replace(/[，。、；：？！,.;:!?\/\\|()\[\]{}<>《》「」【】“”‘’"'`~～@#$%^&*+=_—…·]/g, "");
+  t = t.replace(/\s+/g, "");
+  if (!t) return "";
+  if (t.length > 16) t = t.slice(0, 16);
+  if (t.length < 6) {
+    throw new Error(`短标题只有 ${t.length} 个字，视频号要求 6~16 字，请重试`);
+  }
+  return t;
+}
+
 /** 按类型解析模型输出；结果为空时抛错，交给界面提示 */
 export function parseGeneration(kind, text, options = {}) {
   let value;
   if (kind === "title") value = parseTitle(text);
+  else if (kind === "shortTitle") value = parseShortTitle(text);
   else if (kind === "body") value = parseBody(text, options);
   else if (kind === "tags") value = parseTags(text, options);
   else if (kind === "cover") value = parseCover(text);
