@@ -29,6 +29,7 @@
     <!-- Tab: AI 设置（API Key 管理，供发布页 AI 生成标题/正文/标签使用） -->
     <div v-if="activeTab === 'ai'">
       <ai-settings-card />
+      <ding-settings-card />
     </div>
 
     <!-- Tab: 项目文档 -->
@@ -350,10 +351,11 @@ import packageInfo from "../../../../package.json";
 import { ipcRenderer } from "electron";
 import { VIDEO_PUBLISH_PLATFORM_DOCS } from "../../../shared/publishPlatforms.js";
 import AiSettingsCard from "@/components/ai/AiSettingsCard.vue";
+import DingSettingsCard from "@/components/DingSettingsCard.vue";
 
 export default {
   name: "ProjectDetail",
-  components: { AiSettingsCard },
+  components: { AiSettingsCard, DingSettingsCard },
   data() {
     const videoPlatforms = VIDEO_PUBLISH_PLATFORM_DOCS.map((item) => ({
       code: item.code,

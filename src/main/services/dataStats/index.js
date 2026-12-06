@@ -94,6 +94,22 @@ async function collectAccounts(accounts, sender) {
     cancelled,
     results,
   });
+  // 钉钉通知：同步完成汇总（失败静默）。取消的任务不发，避免噪音。
+  // 本文件是 CommonJS，通知服务是 ESM，用动态 import 加载。
+  if (!cancelled) {
+    try {
+      const successCount = results.filter((r) => r.success).length;
+      const failedCount = results.length - successCount;
+      const payload = {
+        successCount,
+        failedCount,
+        failed: results.filter((r) => !r.success).map((r) => `${r.group || ""}/${r.platform || ""}`),
+      };
+      import("../dingTalkService.js")
+        .then((m) => m.sendDingNotify("stats", payload))
+        .catch(() => {});
+    } catch (_) {}
+  }
   return { results, cancelled };
 }
 

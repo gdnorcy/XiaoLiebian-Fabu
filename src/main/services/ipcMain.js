@@ -18,6 +18,7 @@ import { registerSphWindowProductsIpc } from "./sphWindowProducts";
 import { registerSphEntityOptionsIpc } from "./sphEntityOptions";
 import { createLaunchInstallerHandler } from "./launchInstaller";
 import { checkForUpdate, downloadLatestUpdate } from "./updateChecker";
+import { registerDingTalkIpc } from "./dingTalkService.js";
 import { applyAccountProxyForTask } from "./proxyConfig";
 import { SERVER_REQUEST_TOKEN } from "../server/requestGuard";
 import { isInternalAppUrl } from "../../shared/navigationGuard";
@@ -71,6 +72,9 @@ export default {
         safeStorage,
       }),
     });
+
+    // 钉钉群机器人通知：配置读写 + 测试发送
+    registerDingTalkIpc(safeStorage);
 
     // 检查更新：只做「是否有新版本」的检测并返回版本信息，
     // 不再自动开始下载 —— 是否下载由用户点击「立即更新」后

@@ -1,0 +1,130 @@
+"use strict";
+/**
+ * 钉钉群机器人通知的纯逻辑（主进程 / 测试共用，不依赖 Electron）。
+ *
+ * 设计原则：
+ *   - webhook 含 token，属敏感信息：发送失败只记录，绝不把 webhook 回显到界面/日志
+ *   - 失败静默：通知是附加功能，任何异常都不能影响主流程（发布/采集/登录）
+ *   - markdown 消息：钉钉机器人 msgtype=markdown，纯文本兜底
+ */
+
+export const DING_EVENTS = ["publish", "login", "stats", "schedule"];
+
+export const DING_EVENT_LABELS = {
+  publish: "发布成功/失败",
+  login: "登录态失效",
+  stats: "数据统计同步完成",
+  schedule: "定时发布提醒",
+};
+
+export const DEFAULT_DING_CONFIG = {
+  enabled: false,
+  webhook: "",
+  events: { publish: true, login: true, stats: true, schedule: true },
+};
+
+/** 规范化配置（渲染层传入的可能缺字段） */
+export function normalizeDingConfig(raw) {
+  const c = raw && typeof raw === "object" ? raw : {};
+  const webhook = String(c.webhook || "").trim();
+  const events = {};
+  for (const key of DING_EVENTS) {
+    const v = c.events && c.events[key];
+    events[key] = v === undefined ? true : Boolean(v);
+  }
+  return {
+    enabled: Boolean(c.enabled) && Boolean(webhook),
+    webhook,
+    events,
+  };
+}
+
+/** 校验 webhook 是否为合法钉钉机器人地址 */
+export function validateWebhook(url) {
+  const s = String(url || "").trim();
+  if (!s) return "请填写 Webhook 地址";
+  let parsed;
+  try {
+    parsed = new URL(s);
+  } catch (_) {
+    return "地址格式不正确，应以 https:// 开头";
+  }
+  if (parsed.protocol !== "https:" || !parsed.hostname.endsWith("dingtalk.com")) {
+    return "钉钉机器人地址应为 https://oapi.dingtalk.com/... 或 https://dingtalk.com/...";
+  }
+  return "";
+}
+
+/**
+ * 构造钉钉 markdown 消息体。
+ * @param {string} event 事件类型
+ * @param {object} data 事件数据（各事件自定义字段）
+ */
+export function buildDingMessage(event, data) {
+  const d = data && typeof data === "object" ? data : {};
+  const esc = (v) => String(v == null ? "" : v).replace(/[|`*_<>\[\]]/g, " ").slice(0, 200);
+  const titleMap = {
+    publish: "发布结果通知",
+    login: "登录态失效提醒",
+    stats: "数据同步完成",
+    schedule: "定时发布提醒",
+  };
+  const title = titleMap[event] || "MatrixMedia 通知";
+  let lines = [];
+
+  if (event === "publish") {
+    const ok = Boolean(d.success);
+    lines = [
+      `### ${ok ? "✅ 发布成功" : "❌ 发布失败"}`,
+      "",
+      `- 平台：${esc(d.platform)}`,
+      `- 账号：${esc(d.account)}`,
+      `- 标题：${esc(d.title)}`,
+      `- 模式：${esc(d.mode || "发布")}`,
+    ];
+    if (!ok && d.error) lines.push(`- 失败原因：${esc(d.error)}`);
+  } else if (event === "login") {
+    lines = [
+      "### ⚠️ 登录态失效",
+      "",
+      `- 平台：${esc(d.platform)}`,
+      `- 账号：${esc(d.account)}`,
+      `- 原因：${esc(d.reason || "需要重新扫码登录")}`,
+      "",
+      "请到应用内「媒体平台管理」重新扫码。",
+    ];
+  } else if (event === "stats") {
+    lines = [
+      "### 📊 数据同步完成",
+      "",
+      `- 成功：${esc(d.successCount)} 个账号`,
+      `- 失败：${esc(d.failedCount)} 个账号`,
+    ];
+    if (d.failed && d.failed.length) {
+      lines.push(`- 失败明细：${d.failed.map(esc).join("、")}`);
+    }
+  } else if (event === "schedule") {
+    lines = [
+      "### ⏰ 定时发布提醒",
+      "",
+      `- 平台：${esc(d.platform)}`,
+      `- 账号：${esc(d.account)}`,
+      `- 标题：${esc(d.title)}`,
+      `- 状态：${esc(d.status)}`,
+    ];
+  } else {
+    lines = ["### " + title, "", ...Object.entries(d).map(([k, v]) => `- ${esc(k)}：${esc(v)}`)];
+  }
+
+  const text = lines.join("\n");
+  return {
+    msgtype: "markdown",
+    markdown: { title, text },
+  };
+}
+
+/** 是否应该发送该事件（总开关 + 事件开关 + webhook 非空） */
+export function shouldNotify(config, event) {
+  const c = normalizeDingConfig(config);
+  return c.enabled && Boolean(c.webhook) && DING_EVENTS.includes(event) && c.events[event] !== false;
+}

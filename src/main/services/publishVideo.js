@@ -18,6 +18,7 @@ import { resolveAccountPublishMode } from "./accountPublishSettingsResolver.js";
 import { resolveTaskPartition } from "./accountLookup.js";
 import { resolvePublishCompletion } from "../../shared/publishResult.js";
 import { normalizeVideoMetadata } from "../../shared/videoMetadata.js";
+import { sendDingNotify } from "./dingTalkService.js";
 
 /** 读取全部 pushData 记录（跨日期平铺），用于定时任务查重 */
 function listPushDataRecords() {
@@ -378,6 +379,28 @@ async function runSingleFilePublishInner(
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      // 钉钉通知（失败静默，绝不阻塞发布结果回调）
+      // 登录失效单独走 login 类通知；skipped（用户关窗）不发，避免噪音
+      try {
+        if (result && result.status !== "skipped") {
+          if (result.status === "login_required") {
+            sendDingNotify("login", {
+              platform: v.platform,
+              account: v.phone || bookName || "",
+              reason: result.message || "发布时检测到登录态失效",
+            });
+          } else {
+            sendDingNotify("publish", {
+              success: result.exitCode === 0,
+              platform: v.platform,
+              account: v.phone || bookName || "",
+              title: metadata.title || stem || "",
+              mode: result.publishMode === "draft" ? "存草稿" : "发布",
+              error: result.exitCode === 0 ? "" : result.message,
+            });
+          }
+        }
+      } catch (_) {}
       if (typeof options.onDone === "function") {
         try {
           options.onDone(result);

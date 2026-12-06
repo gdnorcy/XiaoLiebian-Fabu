@@ -10,6 +10,7 @@ import { normalizeCreativeStatement } from "../../shared/creativeStatement.js";
 import { isRemotePublishFile, resolvePublishFile } from "./resolvePublishFile";
 import { normalizeVideoRecordMetadata } from "../../shared/videoMetadata.js";
 import { scheduledKey } from "./scheduledDedupe.js";
+import { sendDingNotify } from "./dingTalkService.js";
 
 const MAX_TIMER_DELAY_MS = 24 * 60 * 60 * 1000;
 const REFRESH_INTERVAL_MS = 60 * 1000;
@@ -225,6 +226,15 @@ function finishScheduledRecord(record, payload) {
       (payload && payload.message) || (ok ? "发布成功" : "发布失败"),
     lastPublishAt: Date.now(),
   });
+  // 钉钉通知：定时发布结果（失败静默，不阻塞记录更新）
+  try {
+    sendDingNotify("schedule", {
+      platform: record.pt || "",
+      account: record.phone || "",
+      title: record.textOtherName || record.bookName || "",
+      status: abnormal ? "异常" : ok ? "成功" : "失败",
+    });
+  } catch (_) {}
 }
 
 function executeScheduledRecord(record) {
