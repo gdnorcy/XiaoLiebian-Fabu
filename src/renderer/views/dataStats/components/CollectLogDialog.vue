@@ -68,7 +68,7 @@
 </template>
 
 <script>
-import { friendlyErrorText } from "@/shared/collectError.js";
+import { friendlyErrorText } from "../../../../shared/collectError.js";
 import { recordAccountKeyOf, recordAccountNameOf } from "../../../../shared/accountIdentity.js";
 import { PT_ICONS } from "../ptIcons";
 import copyToClipboard from "@/utils/copy";

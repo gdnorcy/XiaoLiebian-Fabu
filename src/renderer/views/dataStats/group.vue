@@ -49,8 +49,8 @@ import { dailyToRows } from "./statsUtils";
 import {
   recordAccountKeyOf,
   recordAccountNameOf,
-} from "@/shared/accountIdentity.js";
-import { friendlyErrorText } from "@/shared/collectError.js";
+} from "../../../shared/accountIdentity.js";
+import { friendlyErrorText } from "../../../shared/collectError.js";
 import {
   buildCollectAccounts,
   collectAccounts,
