@@ -23,6 +23,27 @@ async function collectAccounts(accounts, sender) {
   const results = [];
   const total = accounts.length;
   const startedAt = Date.now();
+
+  // 建立 accountKey → 显示名映射（真名 displayName 优先，回退 accountName）。
+  // 失败时采集还没跑完拿不到 nickname，靠这张表让通知/记录能分清是哪个号。
+  const nameByAccount = new Map();
+  try {
+    const res = changeData({ fileName: "account", type: "get", item: { page: 1, pageSize: 9999 } });
+    const data = (res && res.data) || {};
+    for (const rows of Object.values(data)) {
+      for (const row of rows || []) {
+        if (!row) continue;
+        const key = String(row.accountKey || "").trim();
+        const name = String(row.displayName || row.accountName || "").trim();
+        if (key && name) nameByAccount.set(`${key}__${row.pt || ""}`, name);
+      }
+    }
+  } catch (_) {}
+  const displayNameOf = (acc) =>
+    nameByAccount.get(`${acc.accountKey || ""}__${acc.platform || ""}`) ||
+    String(acc.accountName || "").trim() ||
+    String(acc.accountKey || "").trim() ||
+    "未知账号";
   for (let i = 0; i < total; i++) {
     if (cancelled) break;
     const acc = accounts[i];
@@ -63,6 +84,7 @@ async function collectAccounts(accounts, sender) {
         group: acc.group,
         platform: acc.platform,
         accountKey: acc.accountKey || "",
+        accountName: data.nickname || displayNameOf(acc),
         success: true,
         workCount: data.works.length,
         warning: data.warning || "",
@@ -80,6 +102,7 @@ async function collectAccounts(accounts, sender) {
         group: acc.group,
         platform: acc.platform,
         accountKey: acc.accountKey || "",
+        accountName: displayNameOf(acc),
         success: false,
         error: message,
       });
@@ -103,7 +126,9 @@ async function collectAccounts(accounts, sender) {
       const payload = {
         successCount,
         failedCount,
-        failed: results.filter((r) => !r.success).map((r) => `${r.group || ""}/${r.platform || ""}`),
+        failed: results
+          .filter((r) => !r.success)
+          .map((r) => r.accountName || `${r.group || ""}/${r.platform || ""}`),
       };
       import("../dingTalkService.js")
         .then((m) => m.sendDingNotify("stats", payload))
