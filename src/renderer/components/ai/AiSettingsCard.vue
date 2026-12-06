@@ -84,6 +84,19 @@
         <el-button size="small" type="primary" :loading="saving" @click="save">保存</el-button>
       </div>
     </el-dialog>
+
+    <!-- 预留能力：视频内容理解（灰置，未开放） -->
+    <div class="ai-coming" role="note" aria-disabled="true">
+      <div class="ai-coming-head">
+        <i class="el-icon-video-camera"></i>
+        <span class="ai-coming-title">视频内容理解</span>
+        <el-tag size="mini" type="info">即将支持</el-tag>
+      </div>
+      <p class="ai-coming-desc">
+        自动抽帧 + 语音转写，让 AI 真正看懂视频内容再写标题和简介，不用每次手填主题。
+        需要接入语音转写服务，后续版本开放；当前请在上传页填「内容主题」作为生成依据。
+      </p>
+    </div>
   </el-card>
 </template>
 
@@ -242,6 +255,34 @@ export default {
 }
 .ai-default-tag {
   margin-left: 6px;
+}
+/* 预留能力：视觉上明确「不可用」，避免用户误以为能开 */
+.ai-coming {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px dashed #dcdfe6;
+  border-radius: 6px;
+  background: #fafafa;
+  color: #909399;
+  cursor: not-allowed;
+  opacity: 0.75;
+}
+.ai-coming-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #a8abb2;
+}
+.ai-coming-title {
+  margin-right: 4px;
+}
+.ai-coming-desc {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #b1b3b8;
 }
 .ai-danger {
   color: #f56c6c;

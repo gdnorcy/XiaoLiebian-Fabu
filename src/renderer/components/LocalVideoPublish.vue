@@ -75,6 +75,17 @@
             placeholder="默认与视频文件名一致，可改"
           />
         </el-form-item>
+        <el-form-item label="内容主题">
+          <el-input
+            v-model="aiHint"
+            maxlength="200"
+            show-word-limit
+            placeholder="一句话说明这条视频讲什么，AI 据此生成标题/简介/短标题（选填）"
+          />
+          <p class="bt2-tip">
+            填了它，AI 就按这个主题写；不填只能靠文件名猜，容易写偏。
+          </p>
+        </el-form-item>
         <el-form-item label="视频标题">
           <div class="ai-field-row">
             <el-input v-model="form.bt1" placeholder="发布时使用的标题" />
@@ -818,6 +829,8 @@ export default {
       checkAllPlatforms: false,
       checkAllIndeterminate: false,
       batchCreativeStatement: CREATIVE_STATEMENT_DEFAULT,
+      // AI 生成依据：一句话说明视频主题（只给 AI 用，不作为发布内容提交）
+      aiHint: "",
       form: {
         title: "",
         bt1: "",
@@ -930,6 +943,9 @@ export default {
         title: this.form.bt1,
         body: this.form.description,
         tags: this.bqTags,
+        // 内容主题：唯一能明确告诉 AI「这条视频讲什么」的字段。
+        // 不填时 AI 只能从文件名猜（文件名常是设备/时间戳，几乎无信息量）。
+        hint: this.aiHint,
       };
     },
     onAiTitle(value) {
@@ -1119,6 +1135,7 @@ export default {
       this.bqComposing = false;
       this.resetPlatformStatementState();
       this.resetPlatformVideoLinks();
+      this.aiHint = "";
       this.form = {
         title: defaultTitle,
         bt1: "",
