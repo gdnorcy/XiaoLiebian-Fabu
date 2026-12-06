@@ -45,5 +45,28 @@ await t("fire-and-forget 调用不抛错、不阻塞", async () => {
   assert.doesNotThrow(() => mod.captureNicknameAfterLogin(bad, "persist:test视频号"));
 });
 
+
+console.log("\n=== Electron webContents 版（内置登录窗路径）===");
+await t("webContents 为 null → 空串不抛错", async () => {
+  assert.strictEqual(await mod.grabNicknameFromWebContents(null), "");
+});
+await t("webContents 无 executeJavaScript → 空串", async () => {
+  assert.strictEqual(await mod.grabNicknameFromWebContents({}), "");
+});
+await t("executeJavaScript 抛错（窗口已关）→ 空串", async () => {
+  const bad = { executeJavaScript: () => { throw new Error("destroyed"); } };
+  assert.strictEqual(await mod.grabNicknameFromWebContents(bad), "");
+});
+await t("executeJavaScript 返回真名 → 原样返回", async () => {
+  const good = { executeJavaScript: () => Promise.resolve("四海同歌潮语歌曲大赛") };
+  assert.strictEqual(await mod.grabNicknameFromWebContents(good), "四海同歌潮语歌曲大赛");
+});
+await t("executeJavaScript 超时 → 3 秒内放弃", async () => {
+  const slow = { executeJavaScript: () => new Promise(r => setTimeout(() => r("太晚"), 10000)) };
+  const start = Date.now();
+  assert.strictEqual(await mod.grabNicknameFromWebContents(slow), "");
+  assert.ok(Date.now() - start < 4000);
+});
+
 console.log(`\n========== ${pass} 通过 / ${fail} 失败 ==========`);
 process.exit(fail ? 1 : 0);

@@ -31,6 +31,23 @@ const NICK_SELECTORS = [
 ];
 
 /**
+ * 在页面上下文执行的 DOM 抓名逻辑（字符串形式，puppeteer / Electron 通用）。
+ * 注意：注入脚本里不能用闭包变量，选择器要作为参数传入。
+ */
+const DOM_GRAB_FN = (sels) => {
+  try {
+    for (const sel of sels) {
+      const el = document.querySelector(sel);
+      const v = el && el.textContent && el.textContent.trim();
+      if (v) return v;
+    }
+    const t = String(document.title || "").trim();
+    if (t && t.length <= 20 && !/助手|平台|管理|中心/.test(t)) return t;
+  } catch (_) {}
+  return "";
+};
+
+/**
  * 在 puppeteer 页面上下文抓昵称（纯 DOM 读取，零网络请求）。
  * @param {object} page puppeteer page
  * @returns {Promise<string>} 昵称或空串（失败一律空串）
@@ -39,18 +56,28 @@ export async function grabNicknameFromPage(page) {
   if (!page || typeof page.evaluate !== "function") return "";
   try {
     const name = await Promise.race([
-      page.evaluate((sels) => {
-        try {
-          for (const sel of sels) {
-            const el = document.querySelector(sel);
-            const v = el && el.textContent && el.textContent.trim();
-            if (v) return v;
-          }
-          const t = String(document.title || "").trim();
-          if (t && t.length <= 20 && !/助手|平台|管理|中心/.test(t)) return t;
-        } catch (_) {}
-        return "";
-      }, NICK_SELECTORS),
+      page.evaluate(DOM_GRAB_FN, NICK_SELECTORS),
+      new Promise((resolve) => setTimeout(() => resolve(""), 3000)),
+    ]);
+    return String(name || "").trim();
+  } catch (_) {
+    return "";
+  }
+}
+
+/**
+ * 在 Electron BrowserWindow 的 webContents 里抓昵称（内置登录窗用）。
+ * @param {object} webContents Electron webContents
+ * @returns {Promise<string>} 昵称或空串（失败一律空串）
+ */
+export async function grabNicknameFromWebContents(webContents) {
+  if (!webContents || typeof webContents.executeJavaScript !== "function") return "";
+  try {
+    const name = await Promise.race([
+      webContents.executeJavaScript(
+        `(${DOM_GRAB_FN.toString()})(${JSON.stringify(NICK_SELECTORS)})`,
+        true
+      ),
       new Promise((resolve) => setTimeout(() => resolve(""), 3000)),
     ]);
     return String(name || "").trim();
