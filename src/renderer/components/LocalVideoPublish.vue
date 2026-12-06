@@ -68,14 +68,30 @@
           style="width: 100%; max-height: 70vh; background: #000"
         />
       </el-dialog>
-      <el-form label-width="88px" class="meta-form">
-        <el-form-item label="名称">
+      <el-form label-width="96px" class="meta-form">
+        <div class="ai-bulk-bar">
+          <div class="ai-bulk-info">
+            <span class="ai-bulk-title">AI 批量生成</span>
+            <span class="ai-bulk-desc">按「内容主题」一次生成标题、简介、标签、短标题（封面需单独生成）</span>
+          </div>
+          <el-button
+            type="primary"
+            size="small"
+            icon="el-icon-magic-stick"
+            :loading="aiAllLoading"
+            :disabled="aiAllLoading"
+            @click="aiGenerateAll"
+          >
+            {{ aiAllLoading ? `生成中 ${aiAllProgress.done}/${aiAllProgress.total}` : "一键生成所有" }}
+          </el-button>
+        </div>
+        <el-form-item label="名称" class="field-align-ai">
           <el-input
             v-model="form.title"
             placeholder="默认与视频文件名一致，可改"
           />
         </el-form-item>
-        <el-form-item label="内容主题">
+        <el-form-item label="内容主题" class="field-align-ai">
           <el-input
             v-model="aiHint"
             maxlength="200"
@@ -102,7 +118,7 @@
             <el-input
               v-model="form.description"
               type="textarea"
-              :rows="4"
+              :autosize="{ minRows: 3, maxRows: 8 }"
               maxlength="2000"
               show-word-limit
               placeholder="选填，将作为各平台正文或简介"
@@ -831,6 +847,10 @@ export default {
       batchCreativeStatement: CREATIVE_STATEMENT_DEFAULT,
       // AI 生成依据：一句话说明视频主题（只给 AI 用，不作为发布内容提交）
       aiHint: "",
+      // 一键生成：加载态与进度（done/total），用于按钮文案与防重复点击
+      aiAllLoading: false,
+      aiAllProgress: { done: 0, total: 4 },
+      aiAllRequestId: "",
       form: {
         title: "",
         bt1: "",
@@ -954,6 +974,91 @@ export default {
     // 视频号短标题：AI 返回已按 6~16 字清洗，直接写入
     onAiShortTitle(value) {
       this.form.shortTitle = String(value || "").slice(0, 16);
+    },
+    /**
+     * 一键生成：串行生成 标题 → 简介 → 标签 → 短标题。
+     * - 串行而非并发：后面的生成能参考前面已生成的内容（如简介可呼应标题）
+     * - 单个失败不中断，最后汇总提示，已成功的字段保留
+     * - 封面（图片）不在此列：需要弹保存对话框、依赖文本内容、失败率高，走独立按钮
+     */
+    async aiGenerateAll() {
+      if (this.aiAllLoading) return;
+      const context = () => this.getAiContext() || {};
+      const tasks = [
+        {
+          kind: "title",
+          label: "标题",
+          apply: (v) => { this.form.bt1 = v; },
+        },
+        {
+          kind: "body",
+          label: "简介",
+          apply: (v) => { this.form.description = String(v || "").slice(0, 2000); },
+        },
+        {
+          kind: "tags",
+          label: "标签",
+          apply: (v) => this._pushBqTags(v),
+        },
+        {
+          kind: "shortTitle",
+          label: "短标题",
+          apply: (v) => { this.form.shortTitle = String(v || "").slice(0, 16); },
+        },
+      ];
+
+      this.aiAllLoading = true;
+      this.aiAllProgress = { done: 0, total: tasks.length };
+      const runId = `all-${Date.now()}`;
+      this.aiAllRequestId = runId;
+      const failed = [];
+      let provider = "";
+
+      try {
+        for (let i = 0; i < tasks.length; i++) {
+          // 弹窗已关闭 / 已重新发起：丢弃后续
+          if (this.aiAllRequestId !== runId) return;
+          const t = tasks[i];
+          try {
+            const res = await generateAiContent(t.kind, context(), {
+              requestId: `${t.kind}-${Date.now()}`,
+            });
+            if (this.aiAllRequestId !== runId) return;
+            if (res && res.value !== undefined && res.value !== null) {
+              t.apply(res.value);
+            }
+            if (res && res.providerName) {
+              provider = `${res.providerName}（${res.model}）`;
+            }
+          } catch (e) {
+            if (e && e.canceled) return;
+            failed.push(`${t.label}：${(e && e.message) || "生成失败"}`);
+          }
+          this.aiAllProgress = { done: i + 1, total: tasks.length };
+        }
+      } finally {
+        this.aiAllLoading = false;
+        this.aiAllRequestId = "";
+      }
+
+      const okCount = tasks.length - failed.length;
+      if (!failed.length) {
+        this.$message.success(`已用 ${provider || "AI"} 生成标题、简介、标签、短标题`);
+      } else if (okCount > 0) {
+        this.$message.warning(`已完成 ${okCount} 项；未成功：${failed.join("；")}`);
+      } else {
+        const msg = failed[0] || "生成失败";
+        if (/还没有配置 AI 接口/.test(msg)) {
+          this.$alert("还没有配置 AI 接口，请先到「项目详情 → AI 设置」添加 API Key。", "未配置 AI", {
+            type: "info",
+            confirmButtonText: "去配置",
+          })
+            .then(() => { this.$router.push("/project-detail?tab=ai").catch(() => {}); })
+            .catch(() => {});
+        } else {
+          this.$message.error("生成失败：" + msg);
+        }
+      }
     },
     onAiBody(value) {
       this.form.description = String(value || "").slice(0, 2000);
@@ -2811,11 +2916,54 @@ export default {
 .ai-field-row {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 10px;
 }
 .ai-field-row > :first-child {
   flex: 1;
   min-width: 0;
+}
+/* AI 按钮固定宽度：各字段右侧按钮纵向对齐，不因文案长短参差 */
+.ai-field-row ::v-deep .ai-generate-btn {
+  min-width: 84px;
+  padding: 0 10px;
+}
+/* 没有 AI 按钮的字段（名称/内容主题）右侧留出等宽空间，右边缘与其它输入框对齐 */
+.meta-form ::v-deep .field-align-ai .el-form-item__content {
+  padding-right: 94px;
+}
+/* 一键生成工具条 */
+.ai-bulk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  margin-bottom: 18px;
+  background: #f5f7fa;
+  border: 1px solid #e4e7ed;
+  border-radius: 6px;
+}
+.ai-bulk-info {
+  min-width: 0;
+  line-height: 1.6;
+}
+.ai-bulk-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #303133;
+}
+.ai-bulk-desc {
+  margin-left: 10px;
+  font-size: 12px;
+  color: #909399;
+}
+/* 字段间距与标签行高统一，避免疏密不均 */
+.meta-form ::v-deep .el-form-item {
+  margin-bottom: 18px;
+}
+.meta-form ::v-deep .el-form-item__label {
+  line-height: 32px;
+  color: #606266;
 }
 .file-field-row {
   display: flex;
