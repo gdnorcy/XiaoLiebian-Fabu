@@ -273,6 +273,11 @@
       "description": "data.list 标准形态：名称 + 小程序名副标题"
     },
     {
+      "name": "sph-keepalive",
+      "file": "scripts/test-sph-keepalive.js",
+      "description": "视频号保活状态机：只在状态变化时通知、网络未知不误判掉线、保持时长累计"
+    },
+    {
       "name": "sph-login-backup",
       "file": "scripts/test-sph-login-backup.js"
     },

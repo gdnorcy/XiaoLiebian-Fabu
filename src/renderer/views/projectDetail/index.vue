@@ -30,6 +30,7 @@
     <div v-if="activeTab === 'ai'">
       <ai-settings-card />
       <ding-settings-card />
+      <keep-alive-settings-card />
     </div>
 
     <!-- Tab: 项目文档 -->
@@ -331,10 +332,11 @@ import packageInfo from "../../../../package.json";
 import { VIDEO_PUBLISH_PLATFORM_DOCS } from "../../../shared/publishPlatforms.js";
 import AiSettingsCard from "@/components/ai/AiSettingsCard.vue";
 import DingSettingsCard from "@/components/DingSettingsCard.vue";
+import KeepAliveSettingsCard from "@/components/KeepAliveSettingsCard.vue";
 
 export default {
   name: "ProjectDetail",
-  components: { AiSettingsCard, DingSettingsCard },
+  components: { AiSettingsCard, DingSettingsCard, KeepAliveSettingsCard },
   data() {
     const videoPlatforms = VIDEO_PUBLISH_PLATFORM_DOCS.map((item) => ({
       code: item.code,

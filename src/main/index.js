@@ -67,6 +67,8 @@ import { ensureAccountRecordsMigrated } from "./services/accountMigration";
 import { initializeElectronRuntime } from "./services/electronStartup";
 import { checkUpstreamUpdate } from "./services/updateChecker";
 import { sendDingNotify } from "./services/dingTalkService";
+import { readKeepAliveSettings } from "./services/keepAliveSettings";
+import { startSphKeepAlive } from "./services/sphKeepAlive.js";
 
 const cliMode = isCliMode(process.argv);
 
@@ -297,7 +299,7 @@ function onAppReady() {
   // 上游有新版本只推钉钉，不在客户端弹窗（见 checkUpdateAndNotify）
   scheduleStartupUpdateCheck();
   // 登录态定时巡检（仅 GUI；CLI 模式在 startApplication 提前 return，不会走到这里）
-  // 覆盖全部账号，取代了原先只针对视频号的 sphKeepAlive（已于合并 v0.15.4 时移除）。
+  // 覆盖全部账号，负责「发现掉线」。
   startLoginHealthCheck({
     focusMainWindow: () => {
       if (mainWin && !mainWin.isDestroyed()) {
@@ -306,6 +308,12 @@ function onAppReady() {
       }
     },
   });
+  // 视频号主动保活：默认关闭，用户在设置里开启后才跑。
+  // 与上面的巡检并存——巡检负责发现掉线，保活负责维持会话活跃。
+  // 见 src/main/services/keepAliveSettings.js 顶部的说明。
+  if (readKeepAliveSettings().enabled) {
+    startSphKeepAlive();
+  }
   initWindow((win) => {
     mainWin = win;
 
