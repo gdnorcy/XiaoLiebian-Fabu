@@ -77,7 +77,13 @@ export async function syncDisplayNamesFromResults(results) {
   // 重建路由/账号树：让 displayName 进入 meta，界面立即显示真名
   if (changed) {
     try {
-      await usePermissionStore().GenerateRoutes();
+      const store = usePermissionStore();
+      await store.GenerateRoutes();
+      // 兜底：Sidebar 的路由 watcher 有 60ms 折叠 + sorting 跳过窗口，
+      // 首次重建可能撞上跳过。延迟再触发一次，确保界面刷新（幂等，无副作用）。
+      setTimeout(() => {
+        store.GenerateRoutes().catch(() => {});
+      }, 250);
     } catch (_) {}
   }
   return changed;
