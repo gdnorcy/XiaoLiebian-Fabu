@@ -46,6 +46,7 @@ import { ensureAccountRecordsMigrated } from "./services/accountMigration";
 import { initializeElectronRuntime } from "./services/electronStartup";
 import { reportUsageTelemetry } from "./services/usageTelemetry";
 import { checkForUpdate, downloadLatestUpdate } from "./services/updateChecker";
+import { startSphKeepAlive } from "./services/sphKeepAlive.js";
 
 const cliMode = isCliMode(process.argv);
 
@@ -230,6 +231,9 @@ startApplication();
 
 function onAppReady() {
   startScheduledPublishScheduler();
+  // 视频号登录保活：定时打开后台首页让会话活跃，掉线即时通知。
+  // 视频号 sessionid 会被服务端作废（300334），长期不用是常见诱因。
+  startSphKeepAlive();
   initWindow((win) => {
     mainWin = win;
 
