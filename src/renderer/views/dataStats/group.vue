@@ -46,7 +46,10 @@ import PublishGrowth from "./components/PublishGrowth.vue";
 import CollectLogDialog from "./components/CollectLogDialog.vue";
 import { PT_ICONS } from "./ptIcons";
 import { dailyToRows } from "./statsUtils";
-import { recordAccountKeyOf } from "@/shared/accountIdentity.js";
+import {
+  recordAccountKeyOf,
+  recordAccountNameOf,
+} from "@/shared/accountIdentity.js";
 import { friendlyErrorText } from "@/shared/collectError.js";
 import {
   buildCollectAccounts,
@@ -80,30 +83,24 @@ export default {
     accountKey() {
       return (this.$route.meta && this.$route.meta.accountKey) || "";
     },
-    // 账号显示名（同平台多账号时在标题区分；查不到回退 accountKey）
-    // 账号显示名：账号树 accountName（用户备注，身份相关，绝不修改）
-    // + 同步抓回的 meta.nickname（平台真名，仅展示）→ "备注（真名）"
+    // 账号显示名：优先服务端记录里的 displayName（平台真名）→ 用户备注 → accountKey。
+    // 只读取展示，绝不写回身份字段（accountKey 决定登录态，改名不能动它）。
     displayName() {
       const key = this.accountKey;
       if (!key) return "";
-      const fresh = String(this.meta.nickname || "").trim();
-      let name = "";
       try {
         const tree = JSON.parse(localStorage.getItem("accountTree") || "{}");
         for (const node of Object.values(tree)) {
           for (const child of (node && node.children) || []) {
             const record = child.meta || child;
             if (recordAccountKeyOf(record) === recordAccountKeyOf({ accountKey: key })) {
-              name = String(record.accountName || "").trim();
-              break;
+              const name = recordAccountNameOf(record);
+              if (name) return name;
             }
           }
-          if (name) break;
         }
       } catch (_) {}
-      // 只做展示组合：真名不同时并列显示，不改 accountName / accountKey
-      if (fresh && fresh !== name) return name ? `${name}（${fresh}）` : fresh;
-      return name || fresh || key;
+      return key;
     },
     // 采集错误转友好提示（统一分类器，登录失效才引导扫码）
     errorText() {

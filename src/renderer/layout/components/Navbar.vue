@@ -51,11 +51,11 @@
         <el-form-item label="账号名称">
           <el-input
             v-model="pushData.accountName"
-            placeholder="选填，默认与分组同名"
+            placeholder="选填，留空则扫码后自动显示平台账号真实名称"
             maxlength="50"
           />
           <div class="tips-content" style="margin-top: 4px">
-            同一分组可添加多个同平台账号（用不同账号名称区分）；同一平台账号在多个分组请保持名称一致，登录态自动共享、不会互相挤掉线。
+            留空即可：扫码登录后会自动抓取平台账号真名显示。同一分组可添加多个同平台账号，各自独立登录、互不干扰。
           </div>
         </el-form-item>
         <el-form-item label="平台">
@@ -92,6 +92,7 @@ import ptConfig from "@/utils/configUrl";
 import { usePermissionStore } from "@/store/permission";
 import {
   deriveAccountKeyFromName,
+  generateAccountKey,
   recordAccountNameOf,
 } from "../../../shared/accountIdentity.js";
 
@@ -222,9 +223,15 @@ export default {
         this.$message.warning("请选择平台");
         return;
       }
-      const accountName =
-        String(this.pushData.accountName || "").trim() || group;
-      const accountKey = deriveAccountKeyFromName(accountName) || group;
+      // 账号名称选填：
+      //   填了 → 沿用用户名字派生 key（兼容老习惯 / 跨分组共享登录态）
+      //   没填 → 生成稳定内部 key，真名留给扫码后回填的 displayName
+      // 关键：accountKey 一旦写入永不改变，改名不会导致登录态丢失。
+      const typedName = String(this.pushData.accountName || "").trim();
+      const accountName = typedName || "";
+      const accountKey = typedName
+        ? deriveAccountKeyFromName(typedName) || generateAccountKey()
+        : generateAccountKey();
       const pt = this.pushData.pt;
 
       const tree = this.readAccountTree();
@@ -258,7 +265,7 @@ export default {
           type: "add",
           fileName: "account",
           item: {
-            phone: accountName === group ? group : `${group}-${accountName}`,
+            phone: accountName ? `${group}-${accountName}` : group,
             group,
             accountName,
             accountKey,

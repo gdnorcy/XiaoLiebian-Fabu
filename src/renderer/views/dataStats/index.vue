@@ -44,6 +44,7 @@ import PlatformBarChart from "./components/PlatformBarChart.vue";
 import GroupStatsTable from "./components/GroupStatsTable.vue";
 import CollectLogDialog from "./components/CollectLogDialog.vue";
 import { dailyToRows } from "./statsUtils";
+import { syncDisplayNamesFromResults } from "@/utils/syncDisplayName";
 import {
   buildCollectAccounts,
   collectAccounts,
@@ -120,6 +121,8 @@ export default {
       this.syncing = true;
       try {
         const res = await collectAccounts(accounts);
+        // 平台真名写入账号记录的 displayName（只写展示字段，不动身份/登录态）
+        await syncDisplayNamesFromResults(res.results);
         const failed = (res.results || []).filter((r) => !r.success);
         if (res.error) {
           this.$message.warning(res.error);

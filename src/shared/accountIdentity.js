@@ -55,6 +55,21 @@ export function deriveAccountKeyFromName(accountName) {
 }
 
 /**
+ * 生成稳定的账号主键（用户不填账号名时使用）。
+ *
+ * 关键：主键必须"生成后永不改变"。平台昵称会随用户在平台改名字而变化，
+ * 所以绝不能用昵称当主键——否则改名 = partition 变 = 登录态丢失。
+ * 这里用时间戳 + 随机数生成一个不依赖任何用户输入的内部标识。
+ *
+ * @returns {string} 形如 "a1f3k9x2m" 的短标识（不含 "-"、不含空白，符合 partition 规则）
+ */
+export function generateAccountKey() {
+  const ts = Date.now().toString(36);
+  const rand = Math.random().toString(36).slice(2, 6);
+  return "a" + ts + rand;
+}
+
+/**
  * 取账号所属分组名。记录缺 group 字段时回退 phone "-" 前缀（历史行为）。
  * @param {object|string} recordOrPhone 账号记录（含新字段）或 phone 字符串
  * @returns {string}
@@ -68,13 +83,18 @@ export function recordGroupOf(recordOrPhone) {
 }
 
 /**
- * 取账号显示名。优先 accountName，其次 phone "-" 后缀（历史备注），最后分组名。
+ * 取账号显示名。
+ * 优先级：displayName（平台真名，扫码/同步后回填）→ accountName（用户备注）
+ *        → phone "-" 后缀（历史）→ 分组名。
+ * 注意：displayName 只用于展示，绝不参与 accountKey / partition 计算。
  * @param {object|string} recordOrPhone
  * @returns {string}
  */
 export function recordAccountNameOf(recordOrPhone) {
   if (!recordOrPhone) return "";
   if (typeof recordOrPhone !== "object") return legacyPhoneGroup(recordOrPhone);
+  const display = String(recordOrPhone.displayName || "").trim();
+  if (display) return display;
   const name = String(recordOrPhone.accountName || "").trim();
   if (name) return name;
   const phone = String(recordOrPhone.phone || "");

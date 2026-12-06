@@ -69,6 +69,7 @@
 
 <script>
 import { friendlyErrorText } from "@/shared/collectError.js";
+import { recordAccountKeyOf, recordAccountNameOf } from "../../../../shared/accountIdentity.js";
 import { PT_ICONS } from "../ptIcons";
 import copyToClipboard from "@/utils/copy";
 
@@ -97,8 +98,8 @@ export default {
         for (const node of Object.values(tree)) {
           for (const child of (node && node.children) || []) {
             const record = child.meta || child;
-            const key = String(record.accountKey || "").trim();
-            if (key) nameOf.set(key, String(record.accountName || "").trim() || key);
+            const key = recordAccountKeyOf(record);
+            if (key) nameOf.set(key, recordAccountNameOf(record) || key);
           }
         }
       } catch (_) {}
