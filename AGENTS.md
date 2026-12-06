@@ -121,6 +121,7 @@ node scripts/test-<name>.js
 
    `scripts/check-upstream.js` 已实现且**不依赖 `src/` 下任何代码**（签名、消息拼装均自实现），分离时无需改动即可接手。它支持 `--dry-run` / `--force` / `--json` / `--test` / `--baseline`，钉钉凭据取 `DINGTALK_WEBHOOK`、`DINGTALK_SECRET` 环境变量或应用配置文件（配置文件若被 safeStorage 加密则只能走环境变量）。
 8. **上游版本检查必须用 `package.json` 的 `upstreamBase` 做比较基准，不能用 `version`**。`version` 是我们的对外版本号（1.x），与上游 0.15.x 不同轨；拿它比 `compareSemver` 会恒为 -1，永远判定「上游无更新」。合并上游后记得同步把 `upstreamBase` 改成新的上游 tag。
+9. **登录态检查统一走 `src/main/services/loginHealthCheck.js`，不要再单独实现视频号保活**。合并 v0.15.4 时移除了原 `sphKeepAlive.js`（它每 60 分钟打开视频号创作者中心后台，让 sessionid 保持活跃）。上游巡检覆盖全部账号，且对视频号会打真实 `auth_data` 鉴权接口，属认证请求。代价是「长期未用」导致的被动失效（errCode 300334）概率比主动开页面略高；若后续实测视频号掉线明显变多，正确做法是在 `loginHealthCheck` 的视频号分支里补一次后台页访问，而不是恢复独立保活模块。
 
 ## 测试 / 验证流程
 
