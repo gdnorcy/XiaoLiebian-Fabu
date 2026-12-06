@@ -11,6 +11,9 @@ import crypto from "crypto";
  *   - markdown 消息：钉钉机器人 msgtype=markdown，纯文本兜底
  */
 
+/** 系统显示名：钉钉消息里统一用它，避免各事件各写一份导致不一致 */
+export const APP_NAME = "晓裂变 · 发布";
+
 export const DING_EVENTS = ["publish", "login", "stats", "schedule", "update"];
 
 export const DING_EVENT_LABELS = {
@@ -100,8 +103,10 @@ export function buildDingMessage(event, data) {
     stats: "数据同步完成",
     schedule: "定时发布提醒",
     update: "上游有新版本",
+    // test 不在 DING_EVENTS 里：它只由「测试发送」强制触发，设置页不出现开关
+    test: "钉钉通知测试",
   };
-  const title = titleMap[event] || "晓裂变 · 发布 通知";
+  const title = titleMap[event] || `${APP_NAME} 通知`;
   let lines = [];
 
   if (event === "publish") {
@@ -149,6 +154,17 @@ export function buildDingMessage(event, data) {
       `- 账号：${esc(d.account)}`,
       `- 标题：${esc(d.title)}`,
       `- 状态：${esc(d.status)}`,
+    ];
+  } else if (event === "test") {
+    // 连通性测试：必须一眼看出是测试。
+    // 早期这里借用 login 事件发测试消息，结果群里的测试消息长得像真的「登录态失效」，
+    // 还会附带「请重新扫码」的提示，容易让人误判有账号掉线。
+    lines = [
+      "### 🔧 钉钉通知测试",
+      "",
+      `- 系统：${esc(d.appName || APP_NAME)}`,
+      `- 时间：${esc(d.time)}`,
+      `- 说明：收到这条消息，说明钉钉通知已配置成功`,
     ];
   } else if (event === "update") {
     // 上游（原仓库）发了新版本：只通知运营，客户端不弹任何东西。

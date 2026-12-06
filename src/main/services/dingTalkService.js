@@ -9,7 +9,7 @@ import { ipcMain } from "electron";
 import path from "path";
 import { app } from "electron";
 import { createDingNotifier } from "./dingTalkNotifier.js";
-import { validateWebhook } from "../../shared/dingTalk.js";
+import { validateWebhook, APP_NAME } from "../../shared/dingTalk.js";
 
 let notifier = null;
 let safeStorageRef = null;
@@ -87,8 +87,11 @@ export function registerDingTalkIpc(safeStorage) {
       });
     }
     return n.notify(
-      "login",
-      { platform: "测试", account: "钉钉通知测试", reason: "这是一条测试消息，收到即表示配置成功" },
+      "test",
+      {
+        appName: APP_NAME,
+        time: new Date().toLocaleString("zh-CN", { hour12: false }),
+      },
       { force: true }
     );
   }));
