@@ -64,7 +64,7 @@ import { destroyAccountLoginWindows } from "./services/accountLoginWindowManager
 import { closeAllSocksBridges } from "./services/socksBridge";
 import { ensureAccountRecordsMigrated } from "./services/accountMigration";
 import { initializeElectronRuntime } from "./services/electronStartup";
-import { checkForUpdate } from "./services/updateChecker";
+import { checkUpstreamUpdate } from "./services/updateChecker";
 import { sendDingNotify } from "./services/dingTalkService";
 import { startSphKeepAlive } from "./services/sphKeepAlive.js";
 
@@ -176,13 +176,16 @@ function writeUpdateNotifyState(state) {
 
 async function checkUpdateAndNotify({ manual = false, onlyIfNew = false } = {}) {
   try {
-    const result = await checkForUpdate();
+    // 这里查的是「上游仓库」，只用来提醒我们自己合并，不进客户端界面。
+    // 客户端自己的版本检查走 ipcMain 的 check-for-updates（查自有仓库）。
+    // TODO(对外发版前必须做)：整段搬到 scripts/check-upstream.js，从客户端移除。
+    const result = await checkUpstreamUpdate();
     if (!result || !result.latestVersion) {
       console.warn("[update] 未能获取上游版本信息");
       if (manual) {
         await sendDingNotify("update", {
           hasUpdate: false,
-          currentVersion: app.getVersion(),
+          currentVersion: result ? result.currentVersion : "",
           latestVersion: "",
         });
       }
@@ -210,6 +213,7 @@ async function checkUpdateAndNotify({ manual = false, onlyIfNew = false } = {}) 
       hasUpdate: true,
       currentVersion: result.currentVersion,
       latestVersion: result.latestVersion,
+      upstreamBase: result.upstreamBase,
       releaseName: result.releaseName,
       releaseBody: result.releaseBody,
       url: result.releaseUrl,

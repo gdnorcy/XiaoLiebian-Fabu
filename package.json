@@ -1,8 +1,9 @@
 {
   "name": "matrix-video",
-  "version": "0.15.3",
-  "author": "lhl",
-  "description": "自媒体免费开源矩阵工具",
+  "version": "1.0.0",
+  "upstreamBase": "0.15.4",
+  "author": "LinPing",
+  "description": "晓裂变·发布 — 多平台内容发布与数据统计桌面客户端",
   "license": "GPL-2.0-only",
   "main": "./dist/electron/main.js",
   "scripts": {

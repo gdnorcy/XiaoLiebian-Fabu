@@ -157,8 +157,8 @@ export function buildDingMessage(event, data) {
     lines = [
       `### ${has ? "🆕 上游有新版本" : "✅ 上游无新版本"}`,
       "",
-      `- 当前版本：v${esc(d.currentVersion)}`,
-      `- 上游版本：v${esc(d.latestVersion || d.currentVersion)}`,
+      `- 当前基线：v${esc(d.currentVersion)}`,
+      `- 上游最新：v${esc(d.latestVersion || d.currentVersion)}`,
     ];
     if (has && d.releaseName) lines.push(`- 版本名：${esc(d.releaseName)}`);
     if (has && d.releaseBody) {

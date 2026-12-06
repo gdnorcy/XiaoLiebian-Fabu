@@ -113,6 +113,12 @@ node scripts/test-<name>.js
 4. **argv 判断逻辑**在 `src/main/cli/detectArgv.js`，新增 CLI 子命令要同步新增 `parse<Xxx>Args.js` 并更新 `docs/cli.md`。
 5. **不要直接改 `dist/`**：那是构建产物。
 6. **匿名启动统计已整体移除**（原 `usageTelemetry.js` / `telemetryPreference.js` / `gen-telemetry-secret.js`）。应用不再向任何外部地址上报启动事件，也没有「隐私设置」开关；不要在启动流程里重新接回上报。
+7. **更新通道有两条，开发阶段暂时放在一起，对外发版前必须拆开**（见 `src/main/services/updateChecker.js` 顶部 TODO）：
+   - **自有仓库** `gdnorcy/XiaoLiebian-Fabu`（GitHub）→ `checkForUpdate()`，给终端客户判断「晓裂变有没有新版」，结果可以进界面；
+   - **上游仓库** `gzlingyi_0/pubtw`（Gitee）→ `checkUpstreamUpdate()`，只用来提醒我们自己合并，结果只推钉钉群。
+
+   拆分触发条件（满足任一条就必须做）：① 开始给外部客户发包；② 客户数量 ≥ 1。做法是把上游那半边整体搬到 `scripts/check-upstream.js`，从客户端移除——否则客户机器每次启动都会请求上游地址，抓包 / 代理日志 / 报错堆栈里都能看到上游身份。
+8. **上游版本检查必须用 `package.json` 的 `upstreamBase` 做比较基准，不能用 `version`**。`version` 是我们的对外版本号（1.x），与上游 0.15.x 不同轨；拿它比 `compareSemver` 会恒为 -1，永远判定「上游无更新」。合并上游后记得同步把 `upstreamBase` 改成新的上游 tag。
 
 ## 测试 / 验证流程
 
