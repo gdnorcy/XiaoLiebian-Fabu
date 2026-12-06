@@ -78,5 +78,22 @@ t("未知错误原样展示", () => {
   assert.strictEqual(err.friendlyErrorText("某个新错误"), "某个新错误");
 });
 
+
+console.log("\n=== 会话作废码不能被当成网络错误（12-06 真实事故）===");
+t("NOT_LOGGED_IN + errCode 300334 → 登录失效", () => {
+  const msg = "NOT_LOGGED_IN: 视频号会话已失效（errCode 300334），请重新扫码登录";
+  assert.strictEqual(err.classifyError(msg), "login");
+  assert.ok(/重新登录/.test(err.friendlyErrorText(msg)), "应引导重新登录");
+});
+t("裸 errCode 300334 → 登录失效（平台 errMsg 是 request failed 的情况）", () => {
+  assert.strictEqual(err.classifyError("post_list: request failed (300334)"), "login");
+});
+t("errCode 300330 → 登录失效", () => {
+  assert.strictEqual(err.classifyError("fans_trend: 300330"), "login");
+});
+t("纯 request failed（无失效码）仍是网络错误，不误伤", () => {
+  assert.strictEqual(err.classifyError("post_list: request failed"), "network");
+});
+
 console.log(`\n========== ${pass} 通过 / ${fail} 失败 ==========`);
 process.exit(fail ? 1 : 0);

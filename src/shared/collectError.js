@@ -16,8 +16,11 @@
 export function classifyError(text) {
   const raw = String(text || "").trim();
   if (!raw) return "unknown";
-  // 登录失效：只有明确声明才归类，绝不用 "request failed" 推断
+  // 登录失效：只有明确声明才归类，绝不用 "request failed" 推断。
+  // 300330/300334 是视频号「会话作废」错误码——平台 errMsg 常写成 "request failed"，
+  // 必须靠 errCode 识别，否则会被下面的网络分支误判成「重试就好」。
   if (/NOT_LOGGED_IN|登录态已失效|会话已失效|登录已过期/i.test(raw)) return "login";
+  if (/errCode\s*[:：]?\s*(300330|300334)\b/i.test(raw) || /\b(300330|300334)\b/.test(raw)) return "login";
   // 网络错误优先：无论前面挂哪个接口名，"request failed" 都是 fetch 层错误，
   // 不是平台返回的 errMsg，一律按网络问题处理（不引导扫码）
   if (/request failed/i.test(raw)) return "network";

@@ -175,7 +175,12 @@ const ADAPTERS = {
       _log_finder_uin: "", _log_finder_id: "", rawKeyBuff: "",
       pluginSessionId: null, scene: 7, reqScene: 7,
     });
-    if (fans.json.errCode !== 0) throw new Error("fans_trend: " + (fans.json.errMsg || fans.json.errCode));
+    if (fans.json.errCode !== 0) {
+      // 300330/300334 = 会话失效（平台 errMsg 也常写 "request failed"，极易误判成网络问题）
+      const fc = Number(fans.json.errCode);
+      if (fc === 300330 || fc === 300334) throw new Error("NOT_LOGGED_IN: 视频号会话已失效（errCode " + fc + "），请重新扫码登录");
+      throw new Error("fans_trend: " + (fans.json.errMsg || fans.json.errCode));
+    }
     const totals = (fans.json.data && fans.json.data.total) || [];
     if (totals.length) {
       out.overview.fans = totals[totals.length - 1];
@@ -198,7 +203,11 @@ const ADAPTERS = {
       pluginSessionId: null, scene: 7, reqScene: 7,
     });
     const j = r.json;
-    if (j.errCode !== 0) throw new Error("post_list: " + (j.errMsg || j.errCode));
+    if (j.errCode !== 0) {
+      const pc = Number(j.errCode);
+      if (pc === 300330 || pc === 300334) throw new Error("NOT_LOGGED_IN: 视频号会话已失效（errCode " + pc + "），请重新扫码登录");
+      throw new Error("post_list: " + (j.errMsg || j.errCode));
+    }
     const data = j.data || {};
     for (const v of data.list || []) {
       const d = v.desc || {};
