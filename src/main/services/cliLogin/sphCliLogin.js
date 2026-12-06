@@ -26,6 +26,7 @@ import {
 import { prepareSphAccountLoginSession } from "../sphLoginSession.js";
 import { probeSphSession } from "../sphAuthProbe.js";
 import { isSphCookie, replaceSphCookies } from "../sphCookieSession.js";
+import { captureNicknameAfterLogin } from "./sphNicknameCapture.js";
 import {
   clearSphLoginBackup,
   recoverSphLoginBackup,
@@ -771,6 +772,8 @@ export async function runSphCliLogin({
               const verdict = await probeSphSession(part);
               if (settled) return;
               if (verdict.ok && verdict.loggedIn === true) {
+                // 顺手抓真名（fire-and-forget，失败不影响登录成功）
+                captureNicknameAfterLogin(piePage, part);
                 finish(0, {
                   clearTerminal: true,
                   log: "视频号登录成功，会话已写入 partition，可执行 cli publish。",
@@ -801,6 +804,7 @@ export async function runSphCliLogin({
               // 才退回按 sessionid 变化判成功，避免断网时永远卡死
               unknownProbeCount += 1;
               if (unknownProbeCount >= 3) {
+                captureNicknameAfterLogin(piePage, part);
                 finish(0, {
                   clearTerminal: true,
                   log: "视频号登录成功（鉴权探测多次失败，按 sessionid 变化判定），可执行 cli publish。",

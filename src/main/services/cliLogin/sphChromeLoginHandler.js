@@ -4,6 +4,7 @@ import crypto from "crypto";
 import path from "path";
 import { SPH_AUTH_PROBE, isSphSessionValid } from "../../../shared/loginState.js";
 import { isSphCookie, replaceSphCookies } from "../sphCookieSession.js";
+import { captureNicknameAfterLogin } from "./sphNicknameCapture.js";
 
 const ORIGIN = "https://channels.weixin.qq.com";
 const LOGIN_URL = ORIGIN + "/platform";
@@ -102,6 +103,8 @@ export function createSphChromeLoginHandler(deps) {
             const verified = await deps.probeImportedSession(options.partition);
             if (verified.ok && verified.loggedIn === true) {
               completed = true;
+              // 顺手抓真名（fire-and-forget，失败不影响登录成功）
+              captureNicknameAfterLogin(current, options.partition);
               return { ok: true, exitCode: 0, message: "视频号登录成功，Chrome 会话已同步到该账号" };
             }
             return { ok: false, exitCode: 3, message: "Chrome 已登录，但应用会话鉴权未通过，请重新登录后再试" };
