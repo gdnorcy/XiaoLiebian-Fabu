@@ -111,6 +111,11 @@ function makeHarness(platform, options = {}) {
         return src.includes("semi-modal") || src.includes("semi-radio") ? true : "";
       }
       if (src.includes("我知道了")) return 0; // 引导弹窗探针：无弹窗
+      // 抖音直接发布后的平台侧核验（verifyDyPublishLanded 的 work_list 反查）：
+      // 返回含本次标题的新作品，核验通过走真成功路径
+      if (src.includes("work_list")) {
+        return { ok: true, items: [{ id: "w-new", title: "测试", createTime: Date.now() }] };
+      }
       return true; // 自主声明 opened/picked/confirmed、保存权限 saved 等
     },
     url() {
@@ -204,7 +209,9 @@ async function main() {
           assert.equal(getPublishAttemptLimit(data), 1, `${label}：不可自动重传`);
         } else {
           if (scenario.attached) assert.deepEqual(state.calls, ["attach", "submit"], `${label}：先挂载后提交`);
-          const expectedStatus = scenario.urlUnchanged ? "abnormal" : scenario.draft ? "draft" : "success";
+          // 抖音/快手网页端无草稿箱，草稿落 draft_unverified（未核验）；其余平台有草稿箱可核验
+          const draftStatus = ["抖音", "快手"].includes(platform) ? "draft_unverified" : "draft";
+          const expectedStatus = scenario.urlUnchanged ? "abnormal" : scenario.draft ? draftStatus : "success";
           assert.equal(completion.recordStatus, expectedStatus, label);
           assert.equal(completion.exitCode, scenario.urlUnchanged ? 4 : 0, label);
           if (scenario.urlUnchanged) {

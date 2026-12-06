@@ -50,6 +50,7 @@ import path from "path";
 import pie from "puppeteer-in-electron";
 import { isCliMode, runCliMain } from "./cli";
 import { startScheduledPublishScheduler } from "./services/scheduledPublish";
+import { startLoginHealthCheck } from "./services/loginHealthCheck";
 import {
   installMainProcessLogFile,
   getMainProcessLogDir,
@@ -299,6 +300,15 @@ function onAppReady() {
   startSphKeepAlive();
   // 上游有新版本只推钉钉，不在客户端弹窗（见 checkUpdateAndNotify）
   scheduleStartupUpdateCheck();
+  // 登录态定时巡检（仅 GUI；CLI 模式在 startApplication 提前 return，不会走到这里）
+  startLoginHealthCheck({
+    focusMainWindow: () => {
+      if (mainWin && !mainWin.isDestroyed()) {
+        if (!mainWin.isVisible()) mainWin.show();
+        mainWin.focus();
+      }
+    },
+  });
   initWindow((win) => {
     mainWin = win;
 

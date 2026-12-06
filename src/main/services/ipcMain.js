@@ -22,6 +22,7 @@ import { registerDingTalkIpc } from "./dingTalkService.js";
 import { applyAccountProxyForTask } from "./proxyConfig";
 import { SERVER_REQUEST_TOKEN } from "../server/requestGuard";
 import { isInternalAppUrl } from "../../shared/navigationGuard";
+import { installSameSitePopupPolicy } from "./windowNavigationGuard.js";
 import { registerAiContentIpc } from "./aiContentIpc.js";
 import { createAiKeyStore } from "./aiKeyStore.js";
 import { registerDataStatsIpc } from "./dataStats/index.js";
@@ -210,10 +211,13 @@ export default {
         }
       }
 
-      // 弹窗页打不开（站点的二维码扫码经常会弹新页），统一拒绝 window.open，
-      // 让站点退回到内嵌扫码 / 当前页跳转，避免漏跑事件监听。
+      // 平台自己打开的弹窗同源放行（跨域仍拒绝）；
+      // 登录页注册 beforeunload 时也不拦关窗（登录窗口没有未保存内容值得保护）
       try {
-        win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+        installSameSitePopupPolicy(win);
+        win.webContents.on("will-prevent-unload", (event) => {
+          event.preventDefault();
+        });
       } catch (_) {
         /* ignore */
       }

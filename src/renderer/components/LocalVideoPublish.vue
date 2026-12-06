@@ -212,8 +212,32 @@
             }}</span>
           </div>
           <p class="bt2-tip">
-            选填。设置后抖音 / 快手 / 视频号会使用自定义封面（竖图 3:4
-            最佳；视频号仅支持 jpg/png），不选则由平台自动截取视频帧。
+            选填。设置后抖音 / 快手 / 视频号 / 哔哩哔哩会使用自定义封面（竖图 3:4
+            最佳；视频号仅支持 jpg/png；未设横版封面时 B 站也会复用此图），不选则由平台自动截取。
+          </p>
+        </el-form-item>
+        <el-form-item label="横版封面">
+          <div class="cover-field-row">
+            <el-button size="small" @click="chooseHorizontalCoverImage">{{
+              form.horizontalCoverPath ? "重新选择横版封面" : "选择横版封面 (4:3)"
+            }}</el-button>
+            <el-button
+              v-if="form.horizontalCoverPath"
+              type="text"
+              size="small"
+              class="cover-clear"
+              @click="form.horizontalCoverPath = ''"
+              >清除</el-button
+            >
+            <span
+              v-if="form.horizontalCoverPath"
+              class="cover-name"
+              :title="form.horizontalCoverPath"
+              >{{ horizontalCoverFileName }}</span
+            >
+          </div>
+          <p class="bt2-tip">
+            选填，推荐 4:3（如 1440×1080）。用于 <strong>哔哩哔哩</strong>（自动同步 4:3 推荐与 16:9 个人空间封面）及横版封面槽位。
           </p>
         </el-form-item>
         <el-form-item label="定时发布">
@@ -860,6 +884,8 @@ export default {
         coverPath: "",
         coverGenerating: false,
         coverOrientation: "portrait",
+        // 横版封面绝对路径（4:3，如 1440×1080；B 站优先使用）
+        horizontalCoverPath: "",
         noDownload: false,
       },
       thisShow: false,
@@ -898,6 +924,11 @@ export default {
     },
     coverFileName() {
       return this.form.coverPath ? fileBaseName(this.form.coverPath) : "";
+    },
+    horizontalCoverFileName() {
+      return this.form.horizontalCoverPath
+        ? fileBaseName(this.form.horizontalCoverPath)
+        : "";
     },
     batchStatementOptions() {
       return CREATIVE_STATEMENT_OPTIONS;
@@ -1158,6 +1189,10 @@ export default {
       const picked = await ipcRenderer.invoke("dialog:openImageFile");
       if (picked) this.form.coverPath = picked;
     },
+    async chooseHorizontalCoverImage() {
+      const picked = await ipcRenderer.invoke("dialog:openImageFile");
+      if (picked) this.form.horizontalCoverPath = picked;
+    },
     /**
      * AI 生成封面：标题+简介 → LLM 出设计稿 → canvas 按画幅渲染 → 保存对话框 → 封面路径。
      * 复用 AI 设置里已配置的服务商与 Key（不经过渲染进程明文）。
@@ -1247,6 +1282,7 @@ export default {
         description: "",
         shortTitle: "",
         coverPath: "",
+        horizontalCoverPath: "",
         noDownload: false,
       };
       this.thisShow = false;
@@ -1292,6 +1328,7 @@ export default {
         description: (form.description || form.bdText || "").trim(),
         shortTitle: (form.shortTitle || form.bt2Filled || "").trim(),
         coverPath: (form.coverPath || "").trim(),
+        horizontalCoverPath: (form.horizontalCoverPath || "").trim(),
         noDownload: form.noDownload === true,
       };
       this.bqTags = parseBqToTags(form.tags || form.bq);
@@ -1407,6 +1444,7 @@ export default {
           ...metadata.legacy,
           bq: formatBqFromTags(this.bqTags),
           coverPath: (this.form.coverPath || "").trim(),
+          horizontalCoverPath: (this.form.horizontalCoverPath || "").trim(),
           noDownload: this.form.noDownload === true,
         },
       };
@@ -2018,6 +2056,7 @@ export default {
         description: "",
         shortTitle: "",
         coverPath: "",
+        horizontalCoverPath: "",
       };
       this.thisShow = false;
       this.closeWindow = true;
@@ -2218,6 +2257,14 @@ export default {
         this.$message.error(coverError);
         return;
       }
+      const hCoverError = this.validateCoverPath(
+        this.form.horizontalCoverPath,
+        []
+      );
+      if (hCoverError) {
+        this.$message.error(hCoverError);
+        return;
+      }
       const baseVideo = this.buildVideoPayload();
       const selectedFile = fileBaseName(this.localFilePath);
       const currentDate = moment().format("YYYY-MM-DD");
@@ -2269,12 +2316,10 @@ export default {
                 noDownload: video.data.noDownload === true,
                 publishOptions: video.publishOptions,
                 coverPath: video.data.coverPath || "",
+                horizontalCoverPath: video.data.horizontalCoverPath || "",
                 filePath: this.localFilePath,
                 useragent: this.ptConfig[p.pt].useragent,
                 phone: p.phone,
-              group: p.group,
-              accountName: p.accountName,
-              accountKey: p.accountKey,
                 group: p.group,
                 accountName: p.accountName,
                 accountKey: p.accountKey,
@@ -2354,6 +2399,7 @@ export default {
               noDownload: video.data.noDownload === true,
               publishOptions: video.publishOptions,
               coverPath: video.data.coverPath || "",
+              horizontalCoverPath: video.data.horizontalCoverPath || "",
               filePath: this.localFilePath,
               publishAttemptCount: oldAttempt + 1,
               republishCount: oldRepublish + 1,
@@ -2391,6 +2437,7 @@ export default {
               noDownload: video.data.noDownload === true,
               publishOptions: video.publishOptions,
               coverPath: video.data.coverPath || "",
+              horizontalCoverPath: video.data.horizontalCoverPath || "",
               filePath: this.localFilePath,
               useragent: this.ptConfig[p.pt].useragent,
               phone: p.phone,
