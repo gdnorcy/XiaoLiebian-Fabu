@@ -7,6 +7,7 @@ import {
   normalizeDingConfig,
   buildDingMessage,
   shouldNotify,
+  signWebhookUrl,
 } from "../../shared/dingTalk.js";
 
 /**
@@ -22,7 +23,7 @@ const FILE_VERSION = 1;
 const SEND_TIMEOUT_MS = 8000;
 
 function emptyData() {
-  return { version: FILE_VERSION, enabled: false, webhook: null, events: DEFAULT_DING_CONFIG.events };
+  return { version: FILE_VERSION, enabled: false, webhook: null, secret: null, events: DEFAULT_DING_CONFIG.events };
 }
 
 export function maskWebhook(url) {
@@ -57,7 +58,7 @@ export function createDingNotifier({
     }
   }
 
-  function encodeWebhook(plain) {
+  function encodeSecret(plain) {
     if (!plain) return null;
     if (canEncrypt()) {
       return { enc: "safeStorage", data: safeStorage.encryptString(plain).toString("base64") };
@@ -65,7 +66,7 @@ export function createDingNotifier({
     return { enc: "plain", data: Buffer.from(plain, "utf8").toString("base64") };
   }
 
-  function decodeWebhook(stored) {
+  function decodeSecret(stored) {
     if (!stored || !stored.data) return "";
     const buf = Buffer.from(String(stored.data), "base64");
     if (stored.enc === "safeStorage") {
@@ -93,6 +94,7 @@ export function createDingNotifier({
         version: FILE_VERSION,
         enabled: Boolean(data.enabled),
         webhook: data.webhook || null,
+        secret: data.secret || null,
         events: { ...DEFAULT_DING_CONFIG.events, ...(data.events || {}) },
       };
     } catch (_) {
@@ -114,11 +116,13 @@ export function createDingNotifier({
   /** 渲染层读取：webhook 打码，不泄露 token */
   function getConfig() {
     const data = read();
-    const plain = decodeWebhook(data.webhook);
+    const plain = decodeSecret(data.webhook);
     return {
       enabled: data.enabled,
       webhook: maskWebhook(plain),
       hasWebhook: Boolean(plain),
+      hasSecret: Boolean(decodeSecret(data.secret)),
+      secretSet: Boolean(data.secret),
       events: data.events,
       encrypted: Boolean(data.webhook && data.webhook.enc === "safeStorage"),
     };
@@ -131,21 +135,34 @@ export function createDingNotifier({
     let webhook = data.webhook;
     const rawWebhook = String(input && input.webhook != null ? input.webhook : "").trim();
     if (rawWebhook && !rawWebhook.includes("***")) {
-      webhook = encodeWebhook(rawWebhook);
+      webhook = encodeSecret(rawWebhook);
     } else if (input && input.webhook === "") {
       webhook = null;
+    }
+    // secret：非空且非打码值才更新；空串表示清空；未传则保留
+    let secret = data.secret;
+    const rawSecret = String(input && input.secret != null ? input.secret : "").trim();
+    if (rawSecret && !rawSecret.includes("***")) {
+      secret = encodeSecret(rawSecret);
+    } else if (input && input.secret === "") {
+      secret = null;
     }
     write({
       version: FILE_VERSION,
       enabled: c.enabled && Boolean(webhook),
       webhook,
+      secret,
       events: input && input.events ? { ...data.events, ...c.events } : data.events,
     });
     return getConfig();
   }
 
   function getWebhook() {
-    return decodeWebhook(read().webhook);
+    return decodeSecret(read().webhook);
+  }
+
+  function getSecret() {
+    return decodeSecret(read().secret);
   }
 
   /**
@@ -158,8 +175,10 @@ export function createDingNotifier({
     const config = read();
     if (!config.enabled) return { ok: false, error: "通知未启用" };
     if (!force && !shouldNotify(config, event)) return { ok: false, error: "该事件未开启通知" };
-    const webhook = decodeWebhook(config.webhook);
+    const webhook = decodeSecret(config.webhook);
     if (!webhook) return { ok: false, error: "未配置 Webhook" };
+    // 签名加密策略：拼 timestamp + sign；无 secret 时原样使用
+    const signedUrl = signWebhookUrl(webhook, decodeSecret(config.secret), now());
 
     const body = buildDingMessage(event, data || {});
     const doFetch = fetchImpl || globalThis.fetch;
@@ -168,7 +187,7 @@ export function createDingNotifier({
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
     try {
-      const res = await doFetch(webhook, {
+      const res = await doFetch(signedUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -190,5 +209,5 @@ export function createDingNotifier({
     }
   }
 
-  return { getConfig, saveConfig, getWebhook, notify };
+  return { getConfig, saveConfig, getWebhook, getSecret, notify };
 }

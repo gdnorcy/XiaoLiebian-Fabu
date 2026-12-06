@@ -1,4 +1,7 @@
 "use strict";
+
+import crypto from "crypto";
+
 /**
  * 钉钉群机器人通知的纯逻辑（主进程 / 测试共用，不依赖 Electron）。
  *
@@ -20,6 +23,7 @@ export const DING_EVENT_LABELS = {
 export const DEFAULT_DING_CONFIG = {
   enabled: false,
   webhook: "",
+  secret: "",
   events: { publish: true, login: true, stats: true, schedule: true },
 };
 
@@ -53,6 +57,32 @@ export function validateWebhook(url) {
     return "钉钉机器人地址应为 https://oapi.dingtalk.com/... 或 https://dingtalk.com/...";
   }
   return "";
+}
+
+/**
+ * 钉钉「签名加密」安全策略：生成签名 URL。
+ * 算法（官方文档）：把 timestamp + "\n" + secret 用 HMAC-SHA256 加密，
+ * base64 后 URL 编码，拼到 webhook 的 &timestamp= 与 &sign= 参数上。
+ *
+ * @param {string} webhook 原始 webhook（含 access_token）
+ * @param {string} secret SEC 开头的加签密钥
+ * @param {number} timestampMs 毫秒时间戳（默认当前；测试可传固定值）
+ * @returns {string} 带签名的完整 URL；secret 为空时原样返回 webhook
+ */
+export function signWebhookUrl(webhook, secret, timestampMs) {
+  const url = String(webhook || "").trim();
+  const sec = String(secret || "").trim();
+  if (!url || !sec) return url;
+  const timestamp = String(timestampMs == null ? Date.now() : timestampMs);
+  const stringToSign = timestamp + "\n" + sec;
+  const sign = crypto
+    .createHmac("sha256", sec)
+    .update(stringToSign)
+    .digest("base64");
+  const u = new URL(url);
+  u.searchParams.set("timestamp", timestamp);
+  u.searchParams.set("sign", sign);
+  return u.toString();
 }
 
 /**

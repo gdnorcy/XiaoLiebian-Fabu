@@ -61,10 +61,14 @@ export function registerDingTalkIpc(safeStorage) {
 
   ipcMain.handle("ding:save-config", wrap((input) => {
     const webhook = String((input && input.webhook) || "").trim();
+    const secret = String((input && input.secret) || "").trim();
     // 打码值（含 ***）是回显，不校验；空串表示清空
     if (webhook && !webhook.includes("***")) {
       const err = validateWebhook(webhook);
       if (err) return { error: err };
+    }
+    if (secret && !secret.includes("***") && !secret.startsWith("SEC")) {
+      return { ok: false, error: "加签密钥应以 SEC 开头" };
     }
     return getNotifier().saveConfig(input || {});
   }));

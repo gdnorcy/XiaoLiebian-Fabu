@@ -24,6 +24,17 @@
         <span class="form-hint" v-if="config.hasWebhook">已配置：{{ config.webhook }}（留空表示不修改）</span>
       </el-form-item>
 
+      <el-form-item label="加签密钥（可选）">
+        <el-input
+          v-model="draftSecret"
+          type="password"
+          show-password
+          placeholder="SEC 开头；机器人开启「签名加密」时必填"
+        />
+        <span class="form-hint" v-if="config.hasSecret">已配置加签密钥（留空表示不修改）</span>
+        <span class="form-hint" v-else>若机器人安全策略是「自定义关键词」，此项留空即可</span>
+      </el-form-item>
+
       <el-form-item label="通知事件">
         <el-checkbox-group v-model="selectedEvents">
           <el-checkbox v-for="ev in eventList" :key="ev.key" :label="ev.key">{{ ev.label }}</el-checkbox>
@@ -87,6 +98,7 @@ export default {
       return {
         enabled: this.config.enabled,
         webhook: this.draftWebhook,
+        secret: this.draftSecret,
         events,
       };
     },

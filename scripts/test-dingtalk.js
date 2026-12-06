@@ -3,6 +3,7 @@
  * 钉钉通知核心逻辑测试：配置存储（加密/打码）、事件开关、消息构造、失败静默。
  */
 import assert from "assert";
+import crypto from "crypto";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -109,5 +110,28 @@ await t("未启用时不发送", async () => {
 });
 
 fs.rmSync(tmpDir, { recursive: true, force: true });
+
+console.log("\n=== 5. 签名加密（钉钉官方算法）===");
+await t("签名 URL 含 timestamp 与 sign 参数", () => {
+  const secret = "SECtestsecret123456";
+  const signed = shared.signWebhookUrl(WEBHOOK, secret, 1700000000000);
+  const u = new URL(signed);
+  assert.strictEqual(u.searchParams.get("access_token"), "abcdef1234567890xyz", "原 token 保留");
+  assert.strictEqual(u.searchParams.get("timestamp"), "1700000000000");
+  assert.ok(u.searchParams.get("sign"), "应有 sign 参数");
+});
+await t("签名值符合官方 HMAC-SHA256 算法（固定向量）", () => {
+  // 用官方算法独立算一遍对比
+  const secret = "SECabcdef";
+  const ts = 1700000000000;
+  const expected = crypto.createHmac("sha256", secret).update(ts + "\n" + secret).digest("base64");
+  const signed = shared.signWebhookUrl(WEBHOOK, secret, ts);
+  const actual = new URL(signed).searchParams.get("sign");
+  assert.strictEqual(actual, expected);
+});
+await t("无 secret 时原样返回 webhook（兼容关键词策略）", () => {
+  assert.strictEqual(shared.signWebhookUrl(WEBHOOK, "", 1700000000000), WEBHOOK);
+});
+
 console.log(`\n========== ${pass} 通过 / ${fail} 失败 ==========`);
 process.exit(fail ? 1 : 0);
