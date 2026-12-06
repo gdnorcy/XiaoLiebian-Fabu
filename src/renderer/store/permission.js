@@ -157,14 +157,25 @@ function addFetchRoute(routes) {
             .map((child) => {
               const pt = child.meta && child.meta.pt;
               if (!pt) return null;
-              const accountKey = recordAccountKeyOf(child.meta);
-              const childPath = seenPts.has(pt) ? `${pt}-${accountKey || child.meta.id}` : pt;
+              const childMeta = child.meta || {};
+              const accountKey = recordAccountKeyOf(childMeta);
+              const childPath = seenPts.has(pt) ? `${pt}-${accountKey || childMeta.id}` : pt;
               seenPts.add(pt);
               return {
                 path: childPath,
-                name: `dataStats-${phone}-${accountKey || child.meta.id}-${pt}`,
+                name: `dataStats-${phone}-${accountKey || childMeta.id}-${pt}`,
                 component: () => import("@/views/dataStats/group"),
-                meta: { title: pt, phone, pt, accountKey },
+                // 透传账号显示字段（displayName/accountName/phone）：
+                // 侧边栏在「账号数据」页读这套路由的 meta，缺字段就只显示平台名，
+                // 与「媒体平台管理」页的真名显示不一致。
+                meta: {
+                  title: pt,
+                  phone,
+                  pt,
+                  accountKey,
+                  accountName: childMeta.accountName || "",
+                  displayName: childMeta.displayName || "",
+                },
               };
             })
             .filter(Boolean);
