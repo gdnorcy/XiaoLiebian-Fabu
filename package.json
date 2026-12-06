@@ -8,6 +8,7 @@
   "main": "./dist/electron/main.js",
   "scripts": {
     "pack:workbuddy": "node scripts/pack-workbuddy.js",
+    "check:upstream": "node scripts/check-upstream.js",
     "dev": "cross-env TERGET_ENV=development node .electron-vue/dev-runner.js",
     "dev:download": "node .electron-vue/dev-download-server.js",
     "build:dir": "cross-env BUILD_TARGET=clean node .electron-vue/build.js",

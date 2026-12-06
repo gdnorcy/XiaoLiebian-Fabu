@@ -117,7 +117,9 @@ node scripts/test-<name>.js
    - **自有仓库** `gdnorcy/XiaoLiebian-Fabu`（GitHub）→ `checkForUpdate()`，给终端客户判断「晓裂变有没有新版」，结果可以进界面；
    - **上游仓库** `gzlingyi_0/pubtw`（Gitee）→ `checkUpstreamUpdate()`，只用来提醒我们自己合并，结果只推钉钉群。
 
-   拆分触发条件（满足任一条就必须做）：① 开始给外部客户发包；② 客户数量 ≥ 1。做法是把上游那半边整体搬到 `scripts/check-upstream.js`，从客户端移除——否则客户机器每次启动都会请求上游地址，抓包 / 代理日志 / 报错堆栈里都能看到上游身份。
+   拆分触发条件（满足任一条就必须做）：① 开始给外部客户发包；② 客户数量 ≥ 1。做法是把客户端那半边上游逻辑删掉，改用已备好的独立脚本 `scripts/check-upstream.js`（`yarn check:upstream`）——否则客户机器每次启动都会请求上游地址，抓包 / 代理日志 / 报错堆栈里都能看到上游身份。
+
+   `scripts/check-upstream.js` 已实现且**不依赖 `src/` 下任何代码**（签名、消息拼装均自实现），分离时无需改动即可接手。它支持 `--dry-run` / `--force` / `--json` / `--test` / `--baseline`，钉钉凭据取 `DINGTALK_WEBHOOK`、`DINGTALK_SECRET` 环境变量或应用配置文件（配置文件若被 safeStorage 加密则只能走环境变量）。
 8. **上游版本检查必须用 `package.json` 的 `upstreamBase` 做比较基准，不能用 `version`**。`version` 是我们的对外版本号（1.x），与上游 0.15.x 不同轨；拿它比 `compareSemver` 会恒为 -1，永远判定「上游无更新」。合并上游后记得同步把 `upstreamBase` 改成新的上游 tag。
 
 ## 测试 / 验证流程
