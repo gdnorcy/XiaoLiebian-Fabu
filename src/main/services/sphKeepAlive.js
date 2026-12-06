@@ -223,6 +223,7 @@ export function stopSphKeepAlive() {
   if (timer) {
     clearInterval(timer);
     timer = null;
+    console.log("[sphKeepAlive] 已停止");
   }
 }
 
