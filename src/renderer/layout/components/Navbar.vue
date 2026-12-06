@@ -306,15 +306,36 @@ export default {
                       typeof route.path === "string" &&
                       route.path.startsWith("/accountManager")
                   );
-                if (accountRoutes.length > 0) {
-                  const targetPath = accountRoutes[0].path;
-                  if (this.$route.path !== targetPath) {
-                    this.$router.push(targetPath);
-                  }
-                  this.applyIsRouteFromPath(targetPath);
-                  if (this.getAccoutIndex) {
-                    this.activeIndex = this.getAccoutIndex;
-                  }
+                // 跳到刚添加的账号，而不是硬编码第一条（accountRoutes[0]）。
+                // 否则加第二个号时会落到已登录的第一个号，账号页不弹扫码框，
+                // 用户得手动再点第二个号才触发登录。
+                // 精确匹配：group + pt + accountKey 三者一致的那条路由。
+                const target =
+                  accountRoutes.find((r) => {
+                    const m = r.meta || {};
+                    return (
+                      String(m.group || "") === group &&
+                      String(m.pt || "") === pt &&
+                      String(m.accountKey || "") === accountKey
+                    );
+                  }) ||
+                  // 兜底：meta 没带 accountKey 的老路由，按 path 后缀匹配
+                  accountRoutes.find((r) => {
+                    const m = r.meta || {};
+                    return (
+                      String(m.group || "") === group &&
+                      String(m.pt || "") === pt &&
+                      (r.path.endsWith("-" + accountKey) ||
+                        (r.path.split("/").pop() === pt && !accountKey))
+                    );
+                  });
+                const targetPath = target ? target.path : accountRoutes[0] && accountRoutes[0].path;
+                if (targetPath && this.$route.path !== targetPath) {
+                  this.$router.push(targetPath);
+                }
+                this.applyIsRouteFromPath(targetPath || this.$route.path);
+                if (this.getAccoutIndex) {
+                  this.activeIndex = this.getAccoutIndex;
                 }
               }, 200);
             });
