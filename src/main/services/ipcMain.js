@@ -22,7 +22,6 @@ import { registerDingTalkIpc } from "./dingTalkService.js";
 import { applyAccountProxyForTask } from "./proxyConfig";
 import { SERVER_REQUEST_TOKEN } from "../server/requestGuard";
 import { isInternalAppUrl } from "../../shared/navigationGuard";
-import { registerTelemetryPreferenceIpc } from "./telemetryPreferenceIpc.js";
 import { registerAiContentIpc } from "./aiContentIpc.js";
 import { createAiKeyStore } from "./aiKeyStore.js";
 import { registerDataStatsIpc } from "./dataStats/index.js";
@@ -62,8 +61,6 @@ export default {
       }
       return "";
     });
-
-    registerTelemetryPreferenceIpc(ipcMain);
 
     // AI 生成标题 / 正文 / 标签：Key 加密存在 userData，请求只在主进程发出
     registerAiContentIpc(ipcMain, {

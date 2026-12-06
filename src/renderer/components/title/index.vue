@@ -1,12 +1,8 @@
 <!--  -->
 <template>
   <div class="window-title" v-if="!IsUseSysTitle && !IsWeb">
-    <!-- 软件logo预留位置 -->
-    <img
-      src="@/assets/icon.png"
-      style="width: 30px; height: 30px"
-      :style="{ marginLeft: !isNotMac ? 'auto' : '' }"
-    />
+    <!-- 这 30px 是 macOS 红绿灯按钮与窗口拖拽区的占位，不能删；
+         只保留拖拽能力，不画渐变、不放 logo——品牌标识统一交给下方导航栏 -->
     <!-- 菜单栏位置 -->
     <div></div>
     <!-- 中间标题位置 -->
@@ -160,7 +156,9 @@ export default {
 
   components: {},
   created() {
-    this.checkForUpdates();
+    // 不再在这里自动检查更新：上游版本变化只由主进程推送到钉钉群（见
+    // main/index.js 的 checkUpdateAndNotify），客户端不弹「发现新版本」。
+    // checkForUpdates() 保留给需要手动触发的场景，目前没有调用方。
     ipcRenderer.invoke("IsUseSysTitle").then((res) => {
       this.IsUseSysTitle = res;
     });
@@ -333,9 +331,12 @@ export default {
   -webkit-app-region: drag;
   position: fixed;
   top: 0;
-  background: linear-gradient(to right, #0c3c78, #fff);
+  /* 原来是从 #0c3c78 到白的渐变条，和暖白品牌底色冲突，改为与顶栏同色，
+     视觉上并进头部，只留拖拽与红绿灯占位功能 */
+  background: var(--surface, #fff);
   z-index: 99999;
   .title {
+    flex: 1;
     text-align: center;
   }
   .logo {

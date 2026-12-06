@@ -8,10 +8,8 @@
   "scripts": {
     "pack:workbuddy": "node scripts/pack-workbuddy.js",
     "dev": "cross-env TERGET_ENV=development node .electron-vue/dev-runner.js",
-    "predev": "node scripts/gen-telemetry-secret.js",
     "dev:download": "node .electron-vue/dev-download-server.js",
     "build:dir": "cross-env BUILD_TARGET=clean node .electron-vue/build.js",
-    "prebuild:dir": "node scripts/gen-telemetry-secret.js",
     "rm:build": "node scripts/rm-build-dir.js",
     "build:ico": "node scripts/build-ico.js",
     "build": "yarn rm:build && yarn build:ico && yarn build:dir && electron-builder --win --x64",
@@ -31,8 +29,6 @@
     "pushall": "node pushall.js",
     "xz": "node .electron-vue/dev-download-server.js",
     "test:dev-download-server": "node scripts/test-dev-download-server.js",
-    "test:telemetry-preference": "node scripts/test-telemetry-preference.js",
-    "test:telemetry-preference-ipc": "node scripts/test-telemetry-preference-ipc.js",
     "test:main-process-log-file": "node scripts/test-main-process-log-file.js",
     "test:cover-compat": "node scripts/test-cover-compat.js",
     "test:account-partition": "node scripts/test-account-partition.js",
@@ -121,9 +117,9 @@
         "url": "http://127.0.0.1"
       }
     ],
-    "productName": "矩媒",
+    "productName": "晓裂变·发布",
     "executableName": "matrixmedia",
-    "artifactName": "MatrixMedia-${version}-${os}-${arch}.${ext}",
+    "artifactName": "XiaoLiebian-Fabu-${version}-${os}-${arch}.${ext}",
     "appId": "com.matrix.video",
     "directories": {
       "output": "build",
@@ -169,9 +165,9 @@
       "maintainer": "lhl",
       "vendor": "MatrixMedia",
       "synopsis": "自媒体矩阵批量发布工具",
-      "description": "MatrixMedia 矩媒：多平台视频矩阵发布与批量分发工具，支持 GUI、CLI、HTTP API 与 MCP。",
+      "description": "晓裂变 · 发布：多平台视频矩阵发布与批量分发工具，支持 GUI、CLI、HTTP API 与 MCP。",
       "desktop": {
-        "Name": "矩媒 MatrixMedia",
+        "Name": "晓裂变 · 发布",
         "Comment": "自媒体矩阵批量发布工具",
         "Categories": "Utility;Network;AudioVideo;",
         "Terminal": "false"
@@ -205,7 +201,7 @@
       ]
     },
     "appImage": {
-      "artifactName": "MatrixMedia-${version}-${os}-${arch}.AppImage"
+      "artifactName": "XiaoLiebian-Fabu-${version}-${os}-${arch}.AppImage"
     }
   },
   "dependencies": {

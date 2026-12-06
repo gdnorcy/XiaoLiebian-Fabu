@@ -1,0 +1,502 @@
+/**
+ * 品牌视觉层（晓裂变 · 发布）
+ *
+ * 分两层：
+ *   :root        —— 色板与字体 token，外壳（侧边栏/顶栏）和页面共用
+ *   .brand-scope —— 页面级 Element UI 皮肤，根节点加这个 class 才生效
+ *
+ * 三层来源：
+ *   骨 —— 细线分区、不用卡片、2px 圆角、数字等宽
+ *   记 —— 3×3 九宫格符号（品牌标 / 小标题微缩标）
+ *   语 —— 衬线只用于页面顶部那一句话，其余全部无衬线
+ */
+
+:root {
+  /* ---- 色板 ---- */
+  --bg: #fafaf8;
+  --surface: #ffffff;
+  --ink: #1a1a1c;
+  --ink2: #5c5c60;
+  --ink3: #96968f;
+  --line: #e8e6e1;
+  --line2: #d6d3cc;
+  --brand: #e60013;
+  --brand-hover: #c50011;
+  --brand-soft: #fdf1f2;
+  --up: #2f7d57;
+  --down: #b3261e;
+
+  /* ---- 字体 ---- */
+  --serif: Georgia, "Songti SC", "Noto Serif SC", "Source Han Serif SC", serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+}
+
+.brand-scope {
+  background: var(--bg);
+  color: var(--ink);
+  min-height: 100%;
+}
+
+/* ============ 记：九宫格 ============ */
+.b-mark9 {
+  display: grid;
+  grid-template-columns: repeat(3, 6px);
+  grid-template-rows: repeat(3, 6px);
+  gap: 2px;
+  flex: 0 0 auto;
+
+  i {
+    display: block;
+    background: var(--line2);
+    border-radius: 1px;
+  }
+
+  i.on {
+    background: var(--brand);
+  }
+}
+
+/* 小标题前的微缩标：4px 单元，比品牌标小一档 */
+.b-mark9.is-mini {
+  grid-template-columns: repeat(3, 4px);
+  grid-template-rows: repeat(3, 4px);
+  gap: 1px;
+
+  i {
+    border-radius: 0;
+  }
+}
+
+/* ============ 语：衬线一句话 ============ */
+.b-lede {
+  max-width: 860px;
+  padding: 22px 0 0;
+
+  h1 {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 26px;
+    line-height: 1.45;
+    font-weight: 500;
+    letter-spacing: 0.005em;
+    color: var(--ink);
+  }
+
+  em {
+    font-style: normal;
+    color: var(--brand);
+    font-weight: 600;
+  }
+
+  .b-lede-sub {
+    margin-top: 8px;
+    font-size: 12.5px;
+    letter-spacing: 0.02em;
+    color: var(--ink3);
+  }
+}
+
+/* ============ 骨：区块标题（细线，无卡片） ============ */
+.b-sec {
+  margin-top: 18px;
+}
+
+.b-sec-h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line2);
+
+  h2 {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .b-sec-tip {
+    font-size: 11.5px;
+    color: var(--ink3);
+  }
+}
+
+/* 小标签行：字母间距拉开 + 微缩九宫格 */
+.b-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 11.5px;
+  letter-spacing: 0.1em;
+  color: var(--ink3);
+
+  .b-label-cnt {
+    margin-left: auto;
+    font-family: var(--mono);
+    letter-spacing: 0;
+  }
+}
+
+/* 等宽数字，全站数字统一 */
+.b-num {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============ Element UI 皮肤覆盖 ============ */
+
+/* 按钮：2px 圆角，主按钮用品牌红 */
+.brand-scope .el-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 2px;
+  border-color: var(--line2);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+
+  &:hover,
+  &:focus {
+    border-color: var(--ink3);
+    background: var(--surface);
+    color: var(--ink);
+  }
+
+  &.el-button--primary {
+    border-color: var(--brand);
+    background: var(--brand);
+    color: #fff;
+    font-weight: 600;
+
+    &:hover,
+    &:focus {
+      border-color: #c50011;
+      background: #c50011;
+      color: #fff;
+    }
+
+    &.is-loading {
+      opacity: 0.85;
+    }
+  }
+
+  i[class^="el-icon-"] {
+    font-size: 13px;
+  }
+}
+
+/* 尺寸分档：表格里的操作按钮用 mini，不能按 32px 撑高整行 */
+.brand-scope .el-button--small {
+  height: 28px;
+  padding: 0 11px;
+  font-size: 12.5px;
+}
+
+.brand-scope .el-button--mini {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 12px;
+  border-radius: 2px;
+}
+
+/* 文字按钮不要边框和底色（上面的 .el-button 给它加了白底细边） */
+.brand-scope .el-button--text {
+  height: auto;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink2);
+  font-size: 12.5px;
+
+  &:hover,
+  &:focus {
+    border-color: transparent;
+    background: transparent;
+    color: var(--brand);
+  }
+}
+
+/* 次要主按钮：淡红底 + 红字，比实心红轻一档（表格里的行内操作都用它） */
+.brand-scope .el-button--primary.is-plain {
+  border-color: #f0b3b8;
+  background: var(--brand-soft);
+  color: var(--brand);
+
+  &:hover,
+  &:focus {
+    border-color: var(--brand);
+    background: var(--brand);
+    color: #fff;
+  }
+}
+
+/* 卡片：细线 + 2px 圆角 + 无阴影（section-card 已有同类规则，这里兜住裸 el-card） */
+.brand-scope .el-card {
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--surface);
+  box-shadow: none;
+
+  .el-card__header {
+    padding: 10px 16px;
+    background: transparent;
+    border-bottom: 1px solid var(--line);
+  }
+}
+
+/* 标签：只收圆角与字号，保留 Element 的语义色（成功/失败要能一眼扫出来） */
+.brand-scope .el-tag {
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 2px;
+  line-height: 18px;
+  font-size: 11.5px;
+}
+
+/* 弹窗：与卡片同一套线 */
+.brand-scope .el-dialog {
+  border-radius: 2px;
+
+  .el-dialog__header {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .el-dialog__title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .el-dialog__body {
+    padding: 16px 18px;
+  }
+
+  .el-dialog__footer {
+    padding: 10px 18px 16px;
+    border-top: 1px solid var(--line);
+  }
+}
+
+/* 输入框 / 下拉：统一 2px 圆角与线色 */
+.brand-scope .el-input__inner,
+.brand-scope .el-textarea__inner {
+  border-radius: 2px;
+  border-color: var(--line2);
+  color: var(--ink);
+}
+
+.brand-scope .el-input__inner:focus,
+.brand-scope .el-textarea__inner:focus {
+  border-color: var(--brand);
+}
+
+/* 表单标签降一档字号：14px 时「加签密钥（可选）」在 120px 标签宽里会折行 */
+.brand-scope .el-form-item__label {
+  font-size: 12.5px;
+  color: var(--ink3);
+}
+
+/* 开关 / 勾选 / 单选：Element 默认是蓝色，统一到品牌红 */
+.brand-scope .el-switch.is-checked .el-switch__core {
+  border-color: var(--brand);
+  background-color: var(--brand);
+}
+
+.brand-scope .el-switch__label {
+  font-size: 12.5px;
+  color: var(--ink3);
+}
+
+.brand-scope .el-switch__label.is-active {
+  color: var(--ink);
+}
+
+.brand-scope .el-checkbox__input.is-checked .el-checkbox__inner,
+.brand-scope .el-checkbox__input.is-indeterminate .el-checkbox__inner {
+  border-color: var(--brand);
+  background-color: var(--brand);
+}
+
+.brand-scope .el-checkbox__input.is-checked + .el-checkbox__label {
+  color: var(--ink);
+}
+
+.brand-scope .el-checkbox__label {
+  font-size: 12.5px;
+  color: var(--ink2);
+}
+
+.brand-scope .el-radio__input.is-checked .el-radio__inner {
+  border-color: var(--brand);
+  background: var(--brand);
+}
+
+.brand-scope .el-radio__input.is-checked + .el-radio__label {
+  color: var(--ink);
+}
+
+.brand-scope .el-radio__label {
+  font-size: 12.5px;
+  color: var(--ink2);
+}
+
+/* 分段切换：做成文字标签，不做按钮组 */
+.brand-scope .el-radio-group {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.brand-scope .el-radio-button__inner {
+  padding: 4px 9px;
+  border: 0 !important;
+  border-radius: 2px !important;
+  background: transparent;
+  box-shadow: none !important;
+  color: var(--ink3);
+  font-size: 12px;
+}
+
+.brand-scope .el-radio-button__inner:hover {
+  color: var(--ink2);
+}
+
+.brand-scope .el-radio-button__orig-radio:checked + .el-radio-button__inner {
+  background: var(--bg);
+  box-shadow: none !important;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* 表格：细线、无斑马纹、无外框、数字等宽 */
+.brand-scope .el-table {
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+
+  &::before,
+  &::after {
+    display: none;
+  }
+
+  th.el-table__cell {
+    padding: 7px 0;
+    background: transparent;
+    border-bottom: 1px solid var(--line2);
+
+    .cell {
+      font-size: 11px;
+      font-weight: 400;
+      letter-spacing: 0.06em;
+      color: var(--ink3);
+    }
+  }
+
+  td.el-table__cell {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+    background: transparent;
+  }
+
+  /* 分组纵向合并后，末行才收线，形成一个个"块" */
+  tr:last-child td.el-table__cell {
+    border-bottom: 0;
+  }
+
+  /* 去掉 border / stripe 带来的额外框线和底色 */
+  &.el-table--border {
+    border: 0;
+
+    th.el-table__cell,
+    td.el-table__cell {
+      border-right: 0;
+    }
+  }
+
+  &.el-table--striped
+    .el-table__body
+    tr.el-table__row--striped
+    td.el-table__cell {
+    background: transparent;
+  }
+
+  .el-table__body tr:hover > td.el-table__cell {
+    background: var(--brand-soft);
+  }
+
+  .el-table__empty-block {
+    background: transparent;
+  }
+
+  .el-table__empty-text {
+    font-size: 13px;
+    color: var(--ink3);
+  }
+}
+
+/* 表格里的数字列 */
+.brand-scope .el-table .b-num {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12.5px;
+  color: var(--ink2);
+}
+
+/* 滚动条收细，避免抢视觉（外壳与页面共用） */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--line2);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #c2beb5;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ============ 主按钮：全站统一品牌红 ============
+ * Element UI 的主色是编译进它自己 CSS 的蓝色，改 SCSS 变量动不到它，
+ * 只能覆盖。这里只覆盖主按钮，不动表格/卡片等组件皮肤——那些留在
+ * .brand-scope 里逐页推进。
+ */
+.el-button--primary {
+  border-color: var(--brand);
+  background-color: var(--brand);
+
+  &:hover,
+  &:focus {
+    border-color: var(--brand-hover);
+    background-color: var(--brand-hover);
+  }
+
+  &.is-disabled,
+  &.is-disabled:hover,
+  &.is-disabled:focus {
+    border-color: #e9a3a9;
+    background-color: #e9a3a9;
+  }
+}
+
+/* 文字按钮（侧边栏「重命名」这类工具操作）不要用链接蓝 */
+.el-button--text {
+  color: var(--ink2);
+
+  &:hover,
+  &:focus {
+    color: var(--brand);
+  }
+}

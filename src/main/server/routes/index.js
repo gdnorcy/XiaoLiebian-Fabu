@@ -5,7 +5,7 @@ const { isTrustedLocalRequest } = require("../requestGuard");
 var router = express.Router();
 
 router.get("/", function (req, res) {
-  res.send("<h1>MatrixMedia API</h1>");
+  res.send("<h1>晓裂变 · 发布 API</h1>");
 });
 
 router.get("/test", function (req, res) {

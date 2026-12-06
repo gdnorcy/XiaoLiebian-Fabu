@@ -249,13 +249,19 @@ function listAccounts() {
   return out;
 }
 
-/** 全账号按日聚合（所有账号总览页用）；accounts 附最新快照供平台分布/分组表使用 */
+/**
+ * 全账号按日聚合（所有账号总览页用）；accounts 附最新快照供平台分布/分组表使用。
+ *
+ * prev 为该账号"上一次有采集"的快照（不是日历上的昨天）：中间断采时用日历前一天
+ * 会把几天的增长算成一天，卡片上的"较昨日"就会被放大。渲染层只读不改，缺省为 null。
+ */
 function readOverview() {
   const merged = {};
   const accounts = listAccounts().map((acc) => {
     const daily = readDaily(acc.group, acc.platform, acc.accountKey);
     const dates = Object.keys(daily).sort();
     const latest = dates.length ? daily[dates[dates.length - 1]] : null;
+    const prev = dates.length > 1 ? daily[dates[dates.length - 2]] : null;
     for (const [date, snap] of Object.entries(daily)) {
       if (!merged[date]) {
         merged[date] = { fans: 0, plays: 0, likes: 0, comments: 0, favorites: 0, shares: 0 };
@@ -264,7 +270,7 @@ function readOverview() {
         merged[date][k] += Number(snap[k]) || 0;
       }
     }
-    return { ...acc, latest };
+    return { ...acc, latest, prev, dayCount: dates.length };
   });
   return { daily: merged, accounts };
 }

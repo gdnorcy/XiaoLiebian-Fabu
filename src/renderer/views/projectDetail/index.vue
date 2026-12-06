@@ -1,9 +1,9 @@
 <template>
-  <div class="page-shell project-detail">
+  <div class="page-shell project-detail brand-scope">
     <div class="page-header">
       <h1 class="page-title">项目详情</h1>
       <p class="page-desc">
-        矩媒 MatrixMedia v{{ appVersion }} —
+        晓裂变 · 发布 v{{ appVersion }} —
         多平台视频矩阵发布与批量分发工具（Electron + CLI + HTTP + MCP）
       </p>
     </div>
@@ -34,19 +34,6 @@
 
     <!-- Tab: 项目文档 -->
     <div v-if="activeTab === 'docs'">
-      <el-card class="section-card" shadow="never">
-        <div slot="header" class="card-header"><span>隐私设置</span></div>
-        <p class="section-tip">
-          匿名启动统计会将启动时间、版本、操作系统、CPU 架构、语言和 GUI/CLI
-          启动方式发送到公开 GitHub Gist。统计事件不包含账号、Cookie、视频和发布记录；
-          GitHub 仍可看到网络请求来源 IP。
-        </p>
-        <el-switch :value="telemetryEnabled" :disabled="telemetryBusy || telemetryEnforced || !telemetryLoaded"
-          active-text="允许匿名启动统计" inactive-text="关闭匿名启动统计"
-          @change="saveTelemetryPreference" />
-        <p class="section-tip" v-if="telemetryEnforced">环境变量已禁用统计，界面无法覆盖。</p>
-        <p class="section-tip">设置供 GUI 和 CLI 共用，下次启动生效。</p>
-      </el-card>
       <el-card class="section-card" shadow="never">
         <div slot="header" class="card-header">
           <span>项目概览</span>
@@ -189,13 +176,6 @@ electron . cli &lt;子命令&gt; [选项]   # 开发环境</pre
       <el-card class="section-card" shadow="never">
         <div slot="header" class="card-header">
           <span>🚀 二次开发指南 — 新平台接入</span>
-          <el-button
-            type="danger"
-            size="mini"
-            style="float: right"
-            @click="openGitHubRepo"
-            >前往 GitHub 仓库</el-button
-          >
         </div>
 
         <!-- 第一步：环境准备 -->
@@ -348,7 +328,6 @@ export default {
 
 <script>
 import packageInfo from "../../../../package.json";
-import { ipcRenderer } from "electron";
 import { VIDEO_PUBLISH_PLATFORM_DOCS } from "../../../shared/publishPlatforms.js";
 import AiSettingsCard from "@/components/ai/AiSettingsCard.vue";
 import DingSettingsCard from "@/components/DingSettingsCard.vue";
@@ -369,10 +348,6 @@ export default {
       activeTab: ["docs", "dev", "ai"].includes(this.$route && this.$route.query.tab)
         ? this.$route.query.tab
         : "docs",
-      telemetryEnabled: false,
-      telemetryEnforced: false,
-      telemetryBusy: false,
-      telemetryLoaded: false,
       videoPlatforms,
       httpRoutes: [
         { method: "GET", path: "/", desc: "返回 MatrixMedia API 欢迎页" },
@@ -845,39 +820,6 @@ export default async function (page, data, window, event) {
       if (["docs", "dev", "ai"].includes(v)) this.activeTab = v;
     },
   },
-  mounted() {
-    this.loadTelemetryPreference();
-  },
-  methods: {
-    async loadTelemetryPreference() {
-      try {
-        const result = await ipcRenderer.invoke("telemetry:get-preference");
-        if (!result || !result.ok) throw new Error((result && result.message) || "读取隐私设置失败");
-        this.telemetryEnabled = result.enabled;
-        this.telemetryEnforced = result.enforcedByEnvironment;
-        this.telemetryLoaded = true;
-      } catch (error) {
-        this.$message.error(error.message);
-      }
-    },
-    async saveTelemetryPreference(enabled) {
-      this.telemetryBusy = true;
-      try {
-        const result = await ipcRenderer.invoke("telemetry:set-enabled", enabled);
-        if (!result || !result.ok) throw new Error((result && result.message) || "保存隐私设置失败");
-        this.telemetryEnabled = result.enabled;
-        this.telemetryEnforced = result.enforcedByEnvironment;
-        this.$message.success("隐私设置已保存，下次启动生效");
-      } catch (error) {
-        this.$message.error(error.message);
-      } finally {
-        this.telemetryBusy = false;
-      }
-    },
-    openGitHubRepo() {
-      window.open("https://github.com/hanliang97/MatrixMedia", "_blank");
-    },
-  },
 };
 </script>
 
@@ -886,24 +828,24 @@ export default async function (page, data, window, event) {
 
 .overview-list {
   margin: 0;
-  padding-left: 20px;
-  color: #606266;
-  line-height: 1.8;
-  font-size: 14px;
+  padding-left: 18px;
+  color: var(--ink2);
+  line-height: 1.85;
+  font-size: 13px;
 }
 
 .section-tip {
   margin: 0 0 12px;
-  font-size: 13px;
-  color: #909399;
-  line-height: 1.6;
+  font-size: 12.5px;
+  color: var(--ink3);
+  line-height: 1.7;
 }
 
 .section-note {
   margin: 12px 0 0;
-  font-size: 13px;
-  color: #e6a23c;
-  line-height: 1.6;
+  font-size: 12.5px;
+  color: #9a6a12;
+  line-height: 1.7;
 }
 
 .doc-table {
@@ -911,14 +853,14 @@ export default async function (page, data, window, event) {
 }
 
 .code-block {
-  margin-top: 8px;
+  margin-top: 10px;
 }
 
 .code-label {
   margin-bottom: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  color: #606266;
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  color: var(--ink3);
 }
 
 .platform-table-label {
@@ -928,28 +870,60 @@ export default async function (page, data, window, event) {
 .code-pre {
   margin: 0;
   padding: 12px 14px;
-  background-color: #1e1e1e;
-  color: #d4d4d4;
-  border-radius: 4px;
-  font-size: 12px;
-  line-height: 1.6;
+  background: #1a1a1c;
+  color: #e6e4df;
+  border-radius: 2px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.7;
   overflow-x: auto;
   white-space: pre-wrap;
   word-break: break-all;
 }
 
 code {
-  padding: 2px 6px;
-  background-color: #f0f2f5;
-  border-radius: 3px;
-  font-size: 12px;
-  color: #c7254e;
+  padding: 1px 5px;
+  background: var(--brand-soft);
+  border-radius: 2px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--down);
 }
 
+/* tab：三个按钮原本是 primary / danger / success 三种彩色药丸，
+   统一成"文字 + 底部 2px 品牌线"，和数据页的分段切换同一套语言 */
 .tab-toggle {
-  margin-bottom: 16px;
   display: flex;
-  gap: 12px;
+  gap: 2px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--line2);
+
+  ::v-deep .el-button {
+    height: 30px;
+    margin: 0;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--ink3);
+    box-shadow: inset 0 -2px 0 transparent;
+  }
+
+  ::v-deep .el-button:hover,
+  ::v-deep .el-button:focus {
+    background: transparent;
+    color: var(--ink2);
+  }
+
+  ::v-deep .el-button--primary,
+  ::v-deep .el-button--danger,
+  ::v-deep .el-button--success {
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font-weight: 600;
+    box-shadow: inset 0 -2px 0 var(--brand);
+  }
 }
 
 .dev-section {
@@ -957,10 +931,10 @@ code {
 
   h3 {
     margin: 0 0 10px;
-    font-size: 16px;
-    color: #303133;
-    border-left: 4px solid #f56c6c;
     padding-left: 10px;
+    font-size: 13.5px;
+    color: var(--ink);
+    border-left: 2px solid var(--brand);
   }
 }
 </style>

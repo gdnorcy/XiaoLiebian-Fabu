@@ -95,9 +95,29 @@ export function pickMonthly(rows, months = 12) {
 }
 
 /** 统计指标定义（卡片、折线图、柱状图共用） */
+/**
+ * 指标色板：粉丝是头条指标，用品牌红；其余三项按信息权重递减到中性灰。
+ * 不用四色（蓝/红/橙/绿）——四个高饱和色会把版面的红稀释掉，
+ * 也让「粉丝」失去视觉优先级。图例可点击隐藏，灰度不影响读单条曲线。
+ */
 export const STATS_METRICS = [
-  { key: "fans", label: "粉丝总数", color: "#409EFF" },
-  { key: "likes", label: "点赞总数", color: "#F56C6C" },
-  { key: "comments", label: "评论总数", color: "#E6A23C" },
-  { key: "favorites", label: "收藏总数", color: "#67C23A" },
+  { key: "fans", label: "粉丝总数", color: "#E60013" },
+  { key: "likes", label: "点赞总数", color: "#1A1A1C" },
+  { key: "comments", label: "评论总数", color: "#8C8C86" },
+  { key: "favorites", label: "收藏总数", color: "#C9C6BE" },
+];
+
+/**
+ * KPI 行指标：比图表多一个「总播放」。
+ *
+ * 播放是视频号运营最该先看的数（内容有没有被推），粉丝是结果、播放是原因；
+ * 但播放不进折线图——它和其余指标同属"累计值"，再加一条只会把共享 Y 轴挤得更扁。
+ * 图表序列继续用 STATS_METRICS，两者分开维护，不要互相追加。
+ */
+export const KPI_METRICS = [
+  { key: "fans", label: "粉丝总数" },
+  { key: "plays", label: "总播放" },
+  { key: "likes", label: "点赞总数" },
+  { key: "comments", label: "评论总数" },
+  { key: "favorites", label: "收藏总数" },
 ];

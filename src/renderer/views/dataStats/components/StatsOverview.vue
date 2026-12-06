@@ -1,33 +1,31 @@
 <template>
   <div class="stats-overview">
-    <div class="stat-cards">
-      <div v-for="card in cards" :key="card.key" class="stat-card">
-        <div class="card-label">{{ card.label }}</div>
-        <div class="card-value">{{ formatNumber(card.value) }}</div>
-        <div
-          class="card-delta"
-          :class="{ down: card.delta < 0 }"
-        >
-          较昨日 {{ card.delta >= 0 ? "+" : "" }}{{ formatNumber(card.delta) }}
+    <!-- 骨：KPI 内联一行，竖线分隔，不做卡片 -->
+    <div class="kpis">
+      <div v-for="card in cards" :key="card.key" class="kpi">
+        <div class="lab">{{ card.label }}</div>
+        <div class="val b-num">{{ formatNumber(card.value) }}</div>
+        <div v-if="card.delta === null" class="d none">无对比</div>
+        <div v-else class="d" :class="{ down: card.delta < 0 }">
+          {{ card.delta >= 0 ? "+" : "" }}{{ formatNumber(card.delta) }} 较前一次
         </div>
       </div>
     </div>
-    <div class="chart-card">
-      <div class="chart-head">
-        <span class="chart-title">数据趋势</span>
-        <el-radio-group v-model="granularity" size="small">
-          <el-radio-button label="day">日</el-radio-button>
-          <el-radio-button label="week">周</el-radio-button>
-          <el-radio-button label="month">月</el-radio-button>
-        </el-radio-group>
+
+    <div class="trend">
+      <div class="b-sec-h">
+        <h2>数据趋势</h2>
+        <div class="trend-tools">
+          <span class="b-sec-tip">{{ rangeHint }}</span>
+          <el-radio-group v-model="granularity" size="small">
+            <el-radio-button label="day">日</el-radio-button>
+            <el-radio-button label="week">周</el-radio-button>
+            <el-radio-button label="month">月</el-radio-button>
+          </el-radio-group>
+        </div>
       </div>
       <template v-if="rows.length">
-        <stats-line-chart
-          :labels="chartLabels"
-          :datasets="chartDatasets"
-          :height="240"
-        />
-        <div class="chart-foot">{{ rangeHint }}</div>
+        <stats-trend-rows :labels="chartLabels" :datasets="chartDatasets" />
       </template>
       <div v-else class="chart-empty">
         暂无数据，点击右上角「同步数据」从平台拉取
@@ -37,12 +35,13 @@
 </template>
 
 <script>
-import StatsLineChart from "./StatsLineChart.vue";
+import StatsTrendRows from "./StatsTrendRows.vue";
 import {
   pickDaily,
   pickWeekly,
   pickMonthly,
   isCollected,
+  KPI_METRICS,
   STATS_METRICS,
 } from "../statsUtils";
 
@@ -54,7 +53,7 @@ const RANGE_HINT = {
 
 export default {
   name: "StatsOverview",
-  components: { StatsLineChart },
+  components: { StatsTrendRows },
   props: {
     // 日升序数据行：[{ date, label, fans, likes, comments, favorites, ... }]
     rows: { type: Array, default: () => [] },
@@ -65,17 +64,27 @@ export default {
     };
   },
   computed: {
+    /**
+     * KPI 卡片（5 格：粉丝 / 播放 / 点赞 / 评论 / 收藏）。
+     *
+     * 粉丝与其余指标的可比日期不是同一批：daily.json 里大多数日期只有 fans
+     * （粉丝历史回填），播放/点赞/评论/收藏只在真正采集那天才有完整快照。
+     * 所以粉丝用"有 fans 的最近两天"算增量，其余用"完整采集过的最近两天"，
+     * 凑不出两天就给 null（界面显示「无对比」），不要用 0 冒充"没变化"。
+     */
     cards() {
-      // 只跟"真正采集过"的上一日比：缺日会把 delta 放大成一整天的假增长
       const collected = this.rows.filter(isCollected);
-      return STATS_METRICS.map((m) => {
-        const latest = collected[collected.length - 1] || {};
-        const prev = collected[collected.length - 2] || latest;
+      const withFans = this.rows.filter((r) => r && r.fans != null);
+      return KPI_METRICS.map((m) => {
+        const list = m.key === "fans" ? withFans : collected;
+        const latest = list[list.length - 1];
+        const prev = list[list.length - 2];
+        const value = latest ? Number(latest[m.key]) || 0 : 0;
         return {
           key: m.key,
           label: m.label,
-          value: latest[m.key] || 0,
-          delta: (latest[m.key] || 0) - (prev[m.key] || 0),
+          value,
+          delta: prev ? value - (Number(prev[m.key]) || 0) : null,
         };
       });
     },
@@ -88,12 +97,22 @@ export default {
       return this.viewRows.map((r) => r.label);
     },
     chartDatasets() {
+      // 粉丝走原始日快照：只填 fans 的日期也是真实粉丝数，不能因为缺其它指标就断线；
+      // 其余三项仍用"完整采集过"的行，缺日留 null 断开（不画成 0）
+      const byDate = new Map(this.rows.map((r) => [r.date, r]));
       return STATS_METRICS.map((m) => ({
         key: m.key,
         name: m.label,
         color: m.color,
-        values: this.viewRows.map((r) => (r.__missing ? null : r[m.key] || 0)),
-        filled: this.viewRows.map((r) => !!r.__filled),
+        values: this.viewRows.map((r) => {
+          if (m.key === "fans") {
+            const raw = byDate.get(r.date);
+            return raw && raw.fans != null ? Number(raw.fans) || 0 : null;
+          }
+          if (r.__missing || !isCollected(r)) return null;
+          return r[m.key] || 0;
+        }),
+        filled: this.viewRows.map((r) => (m.key === "fans" ? false : !!r.__filled)),
       }));
     },
     rangeHint() {
@@ -109,87 +128,90 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-@import "@/styles/variables.scss";
-
 .stats-overview {
   display: flex;
   flex-direction: column;
-  gap: 12px;
 }
 
-.stat-cards {
+.kpis {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-top: 14px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line2);
+  border-bottom: 1px solid var(--line2);
 }
 
-.stat-card {
-  background: #ffffff;
-  border: 1px solid $borderColor;
-  border-radius: 8px;
-  padding: 10px 14px;
-}
+.kpi {
+  padding: 0 16px;
+  border-right: 1px solid var(--line2);
+  min-width: 0;
 
-.card-label {
-  font-size: 12px;
-  color: #909399;
-}
+  &:first-child {
+    padding-left: 0;
+  }
 
-.card-value {
-  margin-top: 4px;
-  font-size: 20px;
-  font-weight: 700;
-  color: #303133;
-  font-variant-numeric: tabular-nums;
-}
-
-.card-delta {
-  margin-top: 3px;
-  font-size: 11px;
-  color: #67c23a;
-
-  &.down {
-    color: #f56c6c;
+  &:last-child {
+    padding-right: 0;
+    border-right: 0;
   }
 }
 
-.chart-card {
-  background: #ffffff;
-  border: 1px solid $borderColor;
-  border-radius: 8px;
-  padding: 12px 14px;
+.lab {
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  color: var(--ink3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.chart-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-
-.chart-title {
-  font-size: 14px;
+/* 五格之后每格更窄，播放是七位数，字号跟着窗口收缩，避免顶破格线 */
+.val {
+  margin-top: 5px;
+  font-size: clamp(17px, 1.5vw, 25px);
   font-weight: 600;
-  color: #303133;
+  line-height: 1.1;
+  letter-spacing: -0.6px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.d {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--up);
+
+  &.down {
+    color: var(--down);
+  }
+
+  &.none {
+    color: var(--ink3);
+  }
+}
+
+.trend {
+  margin-top: 16px;
 }
 
 .chart-foot {
-  margin-top: 8px;
-  font-size: 12px;
-  color: #909399;
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--ink3);
   text-align: right;
+}
+
+.trend-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .chart-empty {
   padding: 60px 0;
   text-align: center;
   font-size: 13px;
-  color: #909399;
-}
-
-@media (max-width: 1100px) {
-  .stat-cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  color: var(--ink3);
 }
 </style>

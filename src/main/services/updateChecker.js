@@ -137,6 +137,8 @@ async function checkForUpdate() {
     latestVersion: remoteVer || "",
     releaseName: lastData.name || lastData.tag_name || "",
     releaseBody: lastData.body || "",
+    // 发布页地址：只用于通知里给人点，不参与下载判断
+    releaseUrl: lastData.html_url || "",
   };
 }
 

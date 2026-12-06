@@ -11,20 +11,21 @@ import crypto from "crypto";
  *   - markdown 消息：钉钉机器人 msgtype=markdown，纯文本兜底
  */
 
-export const DING_EVENTS = ["publish", "login", "stats", "schedule"];
+export const DING_EVENTS = ["publish", "login", "stats", "schedule", "update"];
 
 export const DING_EVENT_LABELS = {
   publish: "发布成功/失败",
   login: "登录态失效",
   stats: "数据统计同步完成",
   schedule: "定时发布提醒",
+  update: "上游版本更新",
 };
 
 export const DEFAULT_DING_CONFIG = {
   enabled: false,
   webhook: "",
   secret: "",
-  events: { publish: true, login: true, stats: true, schedule: true },
+  events: { publish: true, login: true, stats: true, schedule: true, update: true },
 };
 
 /** 规范化配置（渲染层传入的可能缺字段） */
@@ -98,8 +99,9 @@ export function buildDingMessage(event, data) {
     login: "登录态失效提醒",
     stats: "数据同步完成",
     schedule: "定时发布提醒",
+    update: "上游有新版本",
   };
-  const title = titleMap[event] || "MatrixMedia 通知";
+  const title = titleMap[event] || "晓裂变 · 发布 通知";
   let lines = [];
 
   if (event === "publish") {
@@ -148,6 +150,23 @@ export function buildDingMessage(event, data) {
       `- 标题：${esc(d.title)}`,
       `- 状态：${esc(d.status)}`,
     ];
+  } else if (event === "update") {
+    // 上游（原仓库）发了新版本：只通知运营，客户端不弹任何东西。
+    // 是否合并、要不要出包由人决定，程序不自动下载安装包。
+    const has = Boolean(d.hasUpdate);
+    lines = [
+      `### ${has ? "🆕 上游有新版本" : "✅ 上游无新版本"}`,
+      "",
+      `- 当前版本：v${esc(d.currentVersion)}`,
+      `- 上游版本：v${esc(d.latestVersion || d.currentVersion)}`,
+    ];
+    if (has && d.releaseName) lines.push(`- 版本名：${esc(d.releaseName)}`);
+    if (has && d.releaseBody) {
+      const body = String(d.releaseBody).replace(/\r/g, "").trim().slice(0, 500);
+      if (body) lines.push("", "**更新说明**", "", body);
+    }
+    if (has && d.url) lines.push("", `[查看发布页](${d.url})`);
+    if (has) lines.push("", "> 客户端不再提示用户更新，需自行决定是否合并出包。");
   } else {
     lines = ["### " + title, "", ...Object.entries(d).map(([k, v]) => `- ${esc(k)}：${esc(v)}`)];
   }

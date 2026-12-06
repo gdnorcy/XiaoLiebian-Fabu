@@ -1,9 +1,9 @@
 <template>
-  <div class="data-stats-page">
+  <div class="data-stats-page brand-scope">
     <div class="page-head">
       <h2 class="page-title">所有账号</h2>
       <div class="head-actions">
-        <span v-if="progressText" class="progress-text">{{ progressText }}</span>
+        <span v-if="progressText" class="progress-text b-num">{{ progressText }}</span>
         <el-button size="small" icon="el-icon-document" @click="openLogs">
           拉取记录
         </el-button>
@@ -19,19 +19,43 @@
       </div>
       <collect-log-dialog :visible.sync="logVisible" :logs="logs" />
     </div>
-    <stats-overview :rows="rows" />
-    <div class="platform-card">
-      <div class="card-head">
-        <span class="card-title">平台数据分布</span>
-        <span class="card-tip">番茄视频、掘金不参与统计</span>
+
+    <!-- 语：衬线一句话，全页唯一用衬线的地方 -->
+    <div v-if="accounts.length" class="b-lede">
+      <h1>
+        <template v-if="lede.delta > 0">
+          {{ lede.when }} {{ accounts.length }} 个账号共涨 <em>{{ fmt(lede.delta) }}</em> 个粉丝<template v-if="lede.top">，粉丝最多的是 <em>{{ lede.top }}</em></template>。
+        </template>
+        <template v-else-if="lede.delta < 0">
+          {{ lede.when }} {{ accounts.length }} 个账号共掉 <em>{{ fmt(-lede.delta) }}</em> 个粉丝<template v-if="lede.top">，粉丝最多的是 <em>{{ lede.top }}</em></template>。
+        </template>
+        <template v-else>
+          {{ lede.when }} {{ accounts.length }} 个账号粉丝数持平<template v-if="lede.top">，粉丝最多的是 <em>{{ lede.top }}</em></template>。
+        </template>
+      </h1>
+      <div class="b-lede-sub">{{ lede.sub }}</div>
+    </div>
+
+    <!-- 记：账号矩阵 -->
+    <account-matrix v-if="accounts.length" :accounts="accounts" />
+
+    <div class="b-sec">
+      <stats-overview :rows="rows" />
+    </div>
+
+    <div class="b-sec">
+      <div class="b-sec-h">
+        <h2>平台数据分布</h2>
+        <span class="b-sec-tip">番茄视频、掘金不参与统计</span>
       </div>
-      <platform-bar-chart v-if="platformRows.length" :rows="platformRows" />
+      <platform-share-bar v-if="platformRows.length" :rows="platformRows" />
       <div v-else class="card-empty">暂无数据，点击右上角「同步全部数据」</div>
     </div>
-    <div class="platform-card">
-      <div class="card-head">
-        <span class="card-title">分组统计</span>
-        <span class="card-tip">点击行进入对应账号统计页</span>
+
+    <div class="b-sec">
+      <div class="b-sec-h">
+        <h2>分组统计</h2>
+        <span class="b-sec-tip">点击行进入对应账号统计页</span>
       </div>
       <group-stats-table :accounts="accounts" />
     </div>
@@ -40,8 +64,9 @@
 
 <script>
 import StatsOverview from "./components/StatsOverview.vue";
-import PlatformBarChart from "./components/PlatformBarChart.vue";
+import PlatformShareBar from "./components/PlatformShareBar.vue";
 import GroupStatsTable from "./components/GroupStatsTable.vue";
+import AccountMatrix from "./components/AccountMatrix.vue";
 import CollectLogDialog from "./components/CollectLogDialog.vue";
 import { dailyToRows } from "./statsUtils";
 import { syncDisplayNamesFromResults } from "@/utils/syncDisplayName";
@@ -53,9 +78,18 @@ import {
   onStatsProgress,
 } from "@/utils/statsApi";
 
+const pad = (n) => String(n).padStart(2, "0");
+const dateKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
 export default {
   name: "DataStatsAll",
-  components: { StatsOverview, PlatformBarChart, GroupStatsTable, CollectLogDialog },
+  components: {
+    StatsOverview,
+    PlatformShareBar,
+    GroupStatsTable,
+    AccountMatrix,
+    CollectLogDialog,
+  },
   data() {
     return {
       overview: { daily: {}, accounts: [] },
@@ -71,6 +105,54 @@ export default {
     },
     accounts() {
       return this.overview.accounts || [];
+    },
+    /** 最近两个"有数据"的日期，用来算顶部那句话的净增 */
+    lede() {
+      const dates = Object.keys(this.overview.daily || {}).sort();
+      const last = dates.length ? dates[dates.length - 1] : "";
+      const prev = dates.length > 1 ? dates[dates.length - 2] : "";
+      const sum = (date, key) =>
+        date ? Number((this.overview.daily[date] || {})[key]) || 0 : null;
+      const lastFans = sum(last, "fans");
+      const prevFans = sum(prev, "fans");
+      const delta = lastFans != null && prevFans != null ? lastFans - prevFans : 0;
+
+      // 日期可能不是今天（几天没同步），照实说，不硬写"今天"
+      const today = dateKey(new Date());
+      let when = "";
+      if (last) {
+        if (last === today) when = "今天";
+        else {
+          const [, m, d] = last.split("-");
+          when = `${Number(m)} 月 ${Number(d)} 日`;
+        }
+      }
+
+      // 粉丝最多的账号：取 latest.fans 最大者
+      let top = "";
+      let topFans = -1;
+      for (const acc of this.accounts) {
+        const f = acc.latest ? Number(acc.latest.fans) || 0 : -1;
+        if (f > topFans) {
+          topFans = f;
+          top = (acc.meta && acc.meta.nickname) || acc.group || "";
+        }
+      }
+
+      const stamps = this.accounts
+        .map((a) => (a.meta && a.meta.lastCollectAt) || 0)
+        .filter(Boolean);
+      const latestAt = stamps.length ? Math.max(...stamps) : 0;
+      const subParts = [];
+      if (last) subParts.push(last);
+      subParts.push(`共 ${this.accounts.length} 个账号`);
+      if (latestAt) {
+        const d = new Date(latestAt);
+        subParts.push(
+          `上次同步 ${pad(d.getHours())}:${pad(d.getMinutes())}`
+        );
+      }
+      return { delta, when, top, sub: subParts.join(" · ") };
     },
     // 平台分布：各平台下所有分组账号的最新快照求和
     platformRows() {
@@ -104,6 +186,9 @@ export default {
     if (this._unsubProgress) this._unsubProgress();
   },
   methods: {
+    fmt(v) {
+      return Number(v || 0).toLocaleString("zh-CN");
+    },
     async refresh() {
       this.overview = await getOverviewStats();
     },
@@ -146,66 +231,44 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-@import "@/styles/variables.scss";
-
 .data-stats-page {
-  padding: 14px 20px 20px;
+  padding: 18px 26px 40px;
+  box-sizing: border-box;
 }
 
 .page-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 10px;
+  gap: 10px;
 }
 
 .page-title {
   margin: 0;
-  font-size: 18px;
-  color: #303133;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .head-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
+  margin-left: auto;
 }
 
 .progress-text {
-  font-size: 12px;
-  color: #909399;
-}
-
-.platform-card {
-  margin-top: 12px;
-  background: #ffffff;
-  border: 1px solid $borderColor;
-  border-radius: 8px;
-  padding: 12px 14px;
-}
-
-.card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-
-.card-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: #303133;
-}
-
-.card-tip {
-  font-size: 12px;
-  color: #909399;
+  font-size: 11.5px;
+  color: var(--ink3);
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .card-empty {
   padding: 40px 0;
   text-align: center;
   font-size: 13px;
-  color: #909399;
+  color: var(--ink3);
 }
 </style>

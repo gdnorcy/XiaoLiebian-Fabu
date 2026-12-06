@@ -1,14 +1,17 @@
 // sidebar / admin shell
+// 色值与 styles/brand.scss 的 :root token 保持一致（暖白 + 品牌红）。
+// 这里保留 SCSS 变量是因为很多组件的 <style> 直接 @import 本文件；
+// 新写的样式优先用 var(--xxx)，两边值不要各改各的。
 $menuBg: #ffffff;
-$subMenuBg: #f5f7fa;
-$menuHover: #ecf5ff;
-$menuActiveBg: #e6f0ff;
-$menuText: #303133;
-$menuMuted: #909399;
-$pageBg: #f5f7fa;
+$subMenuBg: #fafaf8;
+$menuHover: #f4f3ef;
+$menuActiveBg: #fdf1f2;
+$menuText: #1a1a1c;
+$menuMuted: #96968f;
+$pageBg: #fafaf8;
 $cardBg: #ffffff;
-$borderColor: #e4e7ed;
-$primaryColor: #409eff;
-$dangerColor: #f56c6c;
+$borderColor: #e8e6e1;
+$primaryColor: #e60013;
+$dangerColor: #b3261e;
 $shellHeaderHeight: 62px;
 $titleBarHeight: 30px;

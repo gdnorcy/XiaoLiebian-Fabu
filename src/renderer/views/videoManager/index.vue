@@ -1,6 +1,6 @@
 <template>
   <div
-    class="page-shell video-manager-page"
+    class="page-shell video-manager-page brand-scope"
     @dragover.prevent
     @drop.prevent="onDropVideoFile"
   >
@@ -18,26 +18,16 @@
           <el-button type="primary" @click="selectVideoFile"
             >选择视频发布</el-button
           >
-          <el-button type="primary" plain @click="openDirectoryPublish"
+          <el-button plain @click="openDirectoryPublish"
             >目录发布</el-button
           >
-          <el-button type="success" @click="openArticlePublish"
+          <el-button plain @click="openArticlePublish"
             >发布文章</el-button
           >
         </div>
         <div class="toolbar-right">
           <el-button plain :loading="exportingHistory" @click="exportHistory"
             >导出当前记录</el-button
-          >
-          <span class="toolbar-label">帮助</span>
-          <el-button type="warning" plain @click="openFeatureWall"
-            >问题与新需求</el-button
-          >
-          <el-button type="warning" plain @click="openQQGroup"
-            >加入作者QQ群</el-button
-          >
-          <el-button type="danger" plain @click="openGitHubStar"
-            >⭐ GitHub Star</el-button
           >
         </div>
       </div>
@@ -58,7 +48,7 @@
             <span class="date-label">{{ index }}</span>
             <span class="card-sub">本地发布记录</span>
           </div>
-          <el-table :data="item" border style="width: 100%">
+          <el-table :data="item" style="width: 100%">
             <el-table-column prop="bt" label="标题" min-width="180" />
             <el-table-column prop="phone" label="发布分组" min-width="120" />
             <el-table-column label="发布进度" min-width="320">
@@ -78,7 +68,10 @@
                     >
                     <span
                       class="progress-count fail"
-                      :class="{ 'fail-clickable': hasFailScreenshot(sub) }"
+                      :class="{
+                        'fail-clickable': hasFailScreenshot(sub),
+                        'has-fail': normalizeCount(sub.publishFailCount) > 0,
+                      }"
                       :title="
                         hasFailScreenshot(sub)
                           ? '点击查看发布失败时的页面截图'
@@ -89,7 +82,7 @@
                     >
                     <span
                       v-if="normalizeCount(sub.publishAbnormalCount) > 0"
-                      class="progress-count fail"
+                      class="progress-count fail has-fail"
                       :class="{ 'fail-clickable': hasFailScreenshot(sub) }"
                       :title="
                         hasFailScreenshot(sub)
@@ -109,40 +102,43 @@
                 </div>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="260">
+            <el-table-column label="操作" width="230">
               <template slot-scope="scope">
-                <el-button
-                  v-if="canGetStatus(scope.row)"
-                  type="primary"
-                  size="mini"
-                  class="mb8"
-                  :loading="isStatusLoading(scope.row)"
-                  :disabled="isStatusLoading(scope.row)"
-                  @click="handleGetStatus(scope.row)"
-                >
-                  获取状态
-                </el-button>
-                <el-popconfirm
-                  confirm-button-text="删除"
-                  cancel-button-text="取消"
-                  icon="el-icon-info"
-                  icon-color="red"
-                  title="确定删除这条记录吗？"
-                  @confirm="handleDelete(scope.row, index, scope.$index)"
-                >
-                  <el-button slot="reference" type="danger" size="mini"
-                    >删除</el-button
+                <!-- 行内操作放在一个 flex 里：mb8 那套 inline 基线对齐会让
+                     mini 按钮和文字按钮高低错开 -->
+                <div class="row-actions">
+                  <el-button
+                    v-if="canGetStatus(scope.row)"
+                    type="primary"
+                    plain
+                    size="mini"
+                    :loading="isStatusLoading(scope.row)"
+                    :disabled="isStatusLoading(scope.row)"
+                    @click="handleGetStatus(scope.row)"
                   >
-                </el-popconfirm>
-                <el-button
-                  v-if="canRepublish(scope.row)"
-                  type="warning"
-                  size="mini"
-                  class="mb8"
-                  @click="handleRepublish(scope.row)"
-                >
-                  重新发布
-                </el-button>
+                    获取状态
+                  </el-button>
+                  <el-popconfirm
+                    confirm-button-text="删除"
+                    cancel-button-text="取消"
+                    icon="el-icon-info"
+                    icon-color="red"
+                    title="确定删除这条记录吗？"
+                    @confirm="handleDelete(scope.row, index, scope.$index)"
+                  >
+                    <el-button slot="reference" type="text" size="mini"
+                      >删除</el-button
+                    >
+                  </el-popconfirm>
+                  <el-button
+                    v-if="canRepublish(scope.row)"
+                    type="text"
+                    size="mini"
+                    @click="handleRepublish(scope.row)"
+                  >
+                    重新发布
+                  </el-button>
+                </div>
               </template>
             </el-table-column>
           </el-table>
@@ -934,21 +930,6 @@ export default {
       }
       this.loadRecords();
     },
-    openFeatureWall() {
-      window.open(
-        "https://hanliang97.github.io/MatrixMedia/feature-wall",
-        "_blank"
-      );
-    },
-    openQQGroup() {
-      window.open(
-        "https://qm.qq.com/cgi-bin/qm/qr?k=NLsaKNd7gqbOeW_JXNg7bRreFtcLKXmp&jump_from=webapi&authKey=Nd/DrSrJWaH+Nip9gEIGse4LdHWpLkp8bVfcKwinOk4hI8XfNTDvGf/smQgZvWHT",
-        "_blank"
-      );
-    },
-    openGitHubStar() {
-      window.open("https://github.com/hanliang97/MatrixMedia", "_blank");
-    },
     selectVideoFile() {
       // 直接弹发布弹窗，弹窗内拖入区/点击选择视频；不再先弹系统文件框
       this.$refs.localPublishRef.open();
@@ -1065,10 +1046,10 @@ export default {
 
 .toolbar {
   margin-bottom: 16px;
-  padding: 16px 20px;
-  background: $cardBg;
-  border: 1px solid $borderColor;
-  border-radius: 4px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 2px;
 }
 
 .toolbar-inner {
@@ -1084,13 +1065,14 @@ export default {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
 }
 
 .toolbar-label {
-  font-size: 13px;
-  color: #909399;
-  margin-right: 4px;
+  margin-right: 2px;
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  color: var(--ink3);
 }
 
 .info-box {
@@ -1108,8 +1090,10 @@ export default {
 }
 
 .date-label {
-  color: #303133;
+  font-family: var(--mono);
+  font-size: 12.5px;
   font-weight: 600;
+  color: var(--ink);
 }
 
 .status-row {
@@ -1121,31 +1105,39 @@ export default {
 
 .progress-row {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  gap: 10px;
   margin-bottom: 6px;
 }
 
+/* 名称与计数靠在一起读：原来 .pt-name 占 60% + .progress-detail 固定 300px，
+   在 320px 的列里必然溢出，space-between 把两段推到两端，中间空出一大片 */
 .progress-detail {
   display: flex;
+  flex: 1;
   align-items: center;
-  gap: 6px;
-  width: 300px;
+  gap: 8px;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  justify-content: flex-start;
 }
 
 .progress-count {
-  font-size: 12px;
-  color: #666;
+  font-size: 11.5px;
+  color: var(--ink2);
 }
 
 .progress-count.success {
-  color: #2e8b57;
+  color: var(--up);
 }
 
+/* 「失败 0」不该是红的：红色要留给真的失败过的那一行 */
 .progress-count.fail {
+  color: var(--ink3);
   cursor: default;
+}
+
+.progress-count.fail.has-fail {
+  color: var(--down);
 }
 
 /* 有失败截图的记录：次数可点，提示用户能回看当时的页面 */
@@ -1156,7 +1148,7 @@ export default {
 }
 
 .progress-count.fail-clickable:hover {
-  color: #f56c6c;
+  color: var(--down);
 }
 
 .shot-body {
@@ -1168,31 +1160,42 @@ export default {
 
 .shot-path {
   margin-bottom: 8px;
-  font-size: 12px;
-  color: #909399;
+  font-size: 11.5px;
+  color: var(--ink3);
   word-break: break-all;
 }
 
 .shot-img {
   max-width: 100%;
-  border: 1px solid $borderColor;
-  border-radius: 4px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
 }
 
 .shot-empty {
   padding: 40px 0;
-  color: #909399;
   font-size: 13px;
+  color: var(--ink3);
 }
 
 .pt-name {
   cursor: pointer;
-  width: 60%;
+  flex: 0 0 auto;
+  min-width: 52px;
   word-break: break-all;
 }
 
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  ::v-deep .el-button + .el-button {
+    margin-left: 0;
+  }
+}
+
 .fail {
-  color: #c00;
+  color: var(--down);
   cursor: pointer;
 }
 </style>

@@ -1,8 +1,6 @@
 <template>
   <el-table
     :data="rows"
-    border
-    stripe
     class="group-stats-table"
     :span-method="spanMethod"
     :row-class-name="rowClassName"
@@ -25,22 +23,22 @@
     </el-table-column>
     <el-table-column label="粉丝总数" align="right" min-width="110">
       <template #default="{ row }">
-        <span class="num">{{ showNum(row.fans) }}</span>
+        <span class="num b-num">{{ showNum(row.fans) }}</span>
       </template>
     </el-table-column>
     <el-table-column label="点赞总数" align="right" min-width="110">
       <template #default="{ row }">
-        <span class="num">{{ showNum(row.likes) }}</span>
+        <span class="num b-num">{{ showNum(row.likes) }}</span>
       </template>
     </el-table-column>
     <el-table-column label="评论总数" align="right" min-width="110">
       <template #default="{ row }">
-        <span class="num">{{ showNum(row.comments) }}</span>
+        <span class="num b-num">{{ showNum(row.comments) }}</span>
       </template>
     </el-table-column>
     <el-table-column label="收藏总数" align="right" min-width="110">
       <template #default="{ row }">
-        <span class="num">{{ showNum(row.favorites) }}</span>
+        <span class="num b-num">{{ showNum(row.favorites) }}</span>
       </template>
     </el-table-column>
     <template #empty>
@@ -199,7 +197,7 @@ export default {
 
 .group-name {
   font-weight: 600;
-  color: #303133;
+  color: var(--ink);
 }
 
 .platform-cell {
@@ -214,13 +212,9 @@ export default {
   object-fit: contain;
 }
 
-.num {
-  font-variant-numeric: tabular-nums;
-}
-
 .total-label {
   font-weight: 600;
-  color: #303133;
+  color: var(--ink2);
 }
 
 ::v-deep .clickable-row {
@@ -228,36 +222,35 @@ export default {
 }
 
 .platform-link {
-  color: #409eff;
-
-  &:hover {
-    text-decoration: underline;
-  }
+  color: var(--ink);
 }
 
 .acct-count {
-  font-size: 12px;
-  color: #909399;
-  background: #f4f4f5;
-  border-radius: 8px;
-  padding: 0 6px;
-  line-height: 18px;
+  font-size: 11px;
+  color: var(--ink3);
+  background: transparent;
+  border: 1px solid var(--line2);
+  border-radius: 2px;
+  padding: 0 5px;
+  line-height: 16px;
 }
 
+/* 分组总计行：底色压平，靠上边细线分隔，不再用蓝灰块 */
 ::v-deep .group-total-row {
   font-weight: 600;
 
   & > td {
-    background-color: #f0f4f8 !important;
+    background-color: var(--bg) !important;
+    border-top: 1px solid var(--line2);
   }
 
   .num {
-    color: #303133;
+    color: var(--ink);
   }
 }
 
 .empty-text {
   font-size: 13px;
-  color: #909399;
+  color: var(--ink3);
 }
 </style>

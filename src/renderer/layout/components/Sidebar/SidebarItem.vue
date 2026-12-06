@@ -191,6 +191,8 @@ export default {
     &.is-active {
       background-color: $menuActiveBg;
       color: $primaryColor;
+      /* 左侧 2px 品牌线：用 inset 阴影，不占盒模型，避免文字左右跳 2px */
+      box-shadow: inset 2px 0 0 $primaryColor;
     }
   }
 }
@@ -241,6 +243,7 @@ export default {
     &.is-active {
       background-color: $menuActiveBg;
       color: $primaryColor;
+      box-shadow: inset 2px 0 0 $primaryColor;
     }
   }
 }

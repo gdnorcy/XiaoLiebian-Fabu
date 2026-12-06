@@ -21,6 +21,26 @@ if (typeof electron !== "object" || !electron.app) {
   process.exit(1);
 }
 const app = electron.app;
+
+/**
+ * 显示名已改为「晓裂变 · 发布」，但已有安装的用户数据目录必须继续沿用旧名，
+ * 否则 Electron 会按新的 productName 另建一个空目录，导致：
+ *   - 所有账号的登录态（partition / cookie）丢失
+ *   - AI 设置、钉钉配置、视频号保活状态、评论缓存全部重置
+ *
+ * 只在旧目录确实存在时才接管：全新安装的机器走 Electron 默认逻辑，
+ * 不会因为 setPath 指向一个不存在的目录而抛错。
+ * 将来要做目录迁移，改这里即可。
+ */
+try {
+  const legacyUserData = path.join(app.getPath("appData"), "matrix-video");
+  if (fs.existsSync(legacyUserData)) {
+    app.setPath("userData", legacyUserData);
+  }
+} catch (e) {
+  console.error("MatrixMedia: 固定用户数据目录失败，回退到默认路径", e && e.message);
+}
+
 const { Tray, nativeImage, Menu, dialog, screen, shell } = electron;
 
 import initWindow from "./services/windowManager";
@@ -44,8 +64,8 @@ import { destroyAccountLoginWindows } from "./services/accountLoginWindowManager
 import { closeAllSocksBridges } from "./services/socksBridge";
 import { ensureAccountRecordsMigrated } from "./services/accountMigration";
 import { initializeElectronRuntime } from "./services/electronStartup";
-import { reportUsageTelemetry } from "./services/usageTelemetry";
-import { checkForUpdate, downloadLatestUpdate } from "./services/updateChecker";
+import { checkForUpdate } from "./services/updateChecker";
+import { sendDingNotify } from "./services/dingTalkService";
 import { startSphKeepAlive } from "./services/sphKeepAlive.js";
 
 const cliMode = isCliMode(process.argv);
@@ -115,64 +135,105 @@ function requestQuit() {
   if (choice === 0) performQuit();
 }
 
-// 托盘「检查更新」：主动到 Gitee 检查最新 Release，
-// 有新版本时弹窗确认并立即开始下载安装包（下载进度仍由主窗口页面展示）。
-async function checkUpdateFromTray(win) {
+/**
+ * 检查上游新版本 → 只发钉钉，不弹任何窗口。
+ *
+ * 这里查的是**原仓库**的 Release，拿到的安装包会把「晓裂变 · 发布」整个覆盖掉，
+ * 所以既不能自动下载，也不能让终端用户看到「发现新版本」的提示。
+ * 结果只推给运营（钉钉群），要不要合并、要不要出包由人决定。
+ *
+ * @param {object} options
+ * @param {boolean} options.manual 托盘菜单手动触发：没有新版本时也回一条，否则点了没反馈
+ * @param {boolean} options.onlyIfNew 自动检查用：已经通知过的版本不重复推，避免每次启动都刷屏
+ */
+const UPDATE_NOTIFY_STATE = "update-notify-state.json";
+
+function readUpdateNotifyState() {
+  try {
+    return (
+      JSON.parse(
+        fs.readFileSync(
+          path.join(app.getPath("userData"), UPDATE_NOTIFY_STATE),
+          "utf8"
+        )
+      ) || {}
+    );
+  } catch (_) {
+    return {};
+  }
+}
+
+function writeUpdateNotifyState(state) {
+  try {
+    fs.writeFileSync(
+      path.join(app.getPath("userData"), UPDATE_NOTIFY_STATE),
+      JSON.stringify(state)
+    );
+  } catch (e) {
+    console.warn("[update] 写入通知状态失败:", e && e.message);
+  }
+}
+
+async function checkUpdateAndNotify({ manual = false, onlyIfNew = false } = {}) {
   try {
     const result = await checkForUpdate();
     if (!result || !result.latestVersion) {
-      dialog.showMessageBox(win, {
-        type: "info",
-        title: "检查更新",
-        message: "未能获取到版本信息，请检查网络后重试。",
-        buttons: ["确定"],
-        noLink: true,
-      });
+      console.warn("[update] 未能获取上游版本信息");
+      if (manual) {
+        await sendDingNotify("update", {
+          hasUpdate: false,
+          currentVersion: app.getVersion(),
+          latestVersion: "",
+        });
+      }
       return;
     }
+
     if (!result.hasUpdate) {
-      dialog.showMessageBox(win, {
-        type: "info",
-        title: "检查更新",
-        message: `当前已是最新版本（v${result.currentVersion}）。`,
-        buttons: ["确定"],
-        noLink: true,
+      if (manual) {
+        await sendDingNotify("update", {
+          hasUpdate: false,
+          currentVersion: result.currentVersion,
+          latestVersion: result.latestVersion,
+        });
+      }
+      return;
+    }
+
+    const state = readUpdateNotifyState();
+    if (onlyIfNew && state.lastNotifiedVersion === result.latestVersion) {
+      console.log(`[update] 上游 v${result.latestVersion} 已通知过，跳过`);
+      return;
+    }
+
+    const sent = await sendDingNotify("update", {
+      hasUpdate: true,
+      currentVersion: result.currentVersion,
+      latestVersion: result.latestVersion,
+      releaseName: result.releaseName,
+      releaseBody: result.releaseBody,
+      url: result.releaseUrl,
+    });
+    // 只有真的发出去了才记版本号；没配钉钉时下次启动还会再试
+    if (sent && sent.ok) {
+      writeUpdateNotifyState({
+        ...state,
+        lastNotifiedVersion: result.latestVersion,
+        lastNotifiedAt: Date.now(),
       });
-      return;
+    } else {
+      console.warn("[update] 钉钉通知未发出:", (sent && sent.error) || "未知原因");
     }
-    // 检查到新版本：主动询问并下载最新安装包
-    const { response } = await dialog.showMessageBox(win, {
-      type: "question",
-      title: "发现新版本",
-      message: `发现新版本 ${result.latestVersion}（当前 v${result.currentVersion}）`,
-      detail: "是否立即下载最新安装包？下载完成后可在系统下载目录中找到安装包。",
-      buttons: ["立即下载", "取消"],
-      defaultId: 0,
-      cancelId: 1,
-      noLink: true,
-    });
-    if (response !== 0) return;
-    const dl = await downloadLatestUpdate(win);
-    if (!dl.ok) {
-      dialog.showErrorBox("下载失败", dl.message || "启动下载失败");
-      return;
-    }
-    // 下载已开始，主窗口收起时给个提示，避免用户以为没反应
-    if (!win.isVisible()) {
-      win.show();
-    }
-    dialog.showMessageBox(win, {
-      type: "info",
-      title: "正在下载更新",
-      message: `已开始下载 ${result.latestVersion} 安装包。`,
-      detail: "可在主界面的下载进度中查看，完成后运行安装包即可完成更新。",
-      buttons: ["确定"],
-      noLink: true,
-    });
   } catch (e) {
-    console.error("[tray] 检查更新失败:", e && (e.stack || e.message));
-    dialog.showErrorBox("检查更新失败", (e && e.message) || String(e));
+    console.error("[update] 检查更新失败:", e && (e.stack || e.message));
   }
+}
+
+// 启动后延迟检查一次：不阻塞启动，也不打扰用户
+function scheduleStartupUpdateCheck() {
+  setTimeout(() => {
+    checkUpdateAndNotify({ onlyIfNew: true });
+  }, 15000);
 }
 
 if (!cliMode) {
@@ -209,8 +270,6 @@ async function startApplication() {
     await initializeElectronRuntime({ app, pie });
     // 账号记录「分组新模型」一次性迁移（幂等，失败自动回退历史规则）
     ensureAccountRecordsMigrated();
-    // 匿名使用统计（best-effort，不阻塞启动）
-    reportUsageTelemetry(app, cliMode ? "cli" : "gui").catch(() => {});
     if (cliMode) {
       console.log("[startup] CLI 参数已识别，开始执行命令");
       const code = await runCliMain(process.argv);
@@ -234,6 +293,8 @@ function onAppReady() {
   // 视频号登录保活：定时打开后台首页让会话活跃，掉线即时通知。
   // 视频号 sessionid 会被服务端作废（300334），长期不用是常见诱因。
   startSphKeepAlive();
+  // 上游有新版本只推钉钉，不在客户端弹窗（见 checkUpdateAndNotify）
+  scheduleStartupUpdateCheck();
   initWindow((win) => {
     mainWin = win;
 
@@ -272,10 +333,9 @@ function onAppReady() {
         },
       },
       {
-        label: "检查更新",
+        label: "检查上游更新（推送到钉钉）",
         click: () => {
-          win.show();
-          checkUpdateFromTray(win);
+          checkUpdateAndNotify({ manual: true });
         },
       },
       {
@@ -384,7 +444,7 @@ function onAppReady() {
     ]);
 
     tray.setContextMenu(contextMenu);
-    tray.setToolTip("矩媒");
+    tray.setToolTip("晓裂变 · 发布");
     tray.on("click", () => {
       win.isVisible() ? win.hide() : win.show();
     });

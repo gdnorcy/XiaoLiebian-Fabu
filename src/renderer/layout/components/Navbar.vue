@@ -1,6 +1,14 @@
 <template>
   <div class="navbar-header-fixed">
     <div class="top-right">
+      <div class="nav-brand">
+        <span class="b-mark9">
+          <i class="on"></i><i></i><i class="on"></i>
+          <i></i><i class="on"></i><i></i>
+          <i class="on"></i><i></i><i class="on"></i>
+        </span>
+        <b>晓裂变 · 发布</b>
+      </div>
       <el-menu
         class="main-nav flex1"
         :default-active="activeIndex"
@@ -390,7 +398,23 @@ export default {
     background-color: #ffffff;
     justify-content: space-between;
     align-items: center;
-    padding-right: 20px;
+    padding: 0 20px;
+  }
+
+  .nav-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+    margin-right: 20px;
+
+    b {
+      font-size: 14px;
+      font-weight: 600;
+      color: $menuText;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
   }
 
   .main-nav {
@@ -400,12 +424,12 @@ export default {
     ::v-deep .el-menu-item {
       height: $shellHeaderHeight;
       line-height: $shellHeaderHeight;
-      color: $menuText;
+      color: $menuMuted;
       border-bottom: 2px solid transparent;
       transition: color 0.2s, border-color 0.2s;
 
       &:hover {
-        color: $primaryColor;
+        color: $menuText;
         background-color: transparent;
       }
 
