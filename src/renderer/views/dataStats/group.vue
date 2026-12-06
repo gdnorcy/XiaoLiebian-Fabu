@@ -149,8 +149,15 @@ export default {
     },
     async syncThis() {
       if (this.syncing) return;
+      // 精确匹配当前账号：同分组同平台可能有多个账号（各自 accountKey），
+      // 只按 group+platform 会把它们全采一遍，导致单账号同步却通知"3 个账号"。
+      // 老路由无 accountKey 时回退到只按 group+platform（保持兼容）。
+      const key = this.accountKey;
       const accounts = buildCollectAccounts(
-        (g, p) => g === this.groupName && p === this.platform
+        (g, p, k) =>
+          g === this.groupName &&
+          p === this.platform &&
+          (!key || k === key)
       );
       if (!accounts.length) {
         this.$message.warning("该账号不存在或不参与统计");
