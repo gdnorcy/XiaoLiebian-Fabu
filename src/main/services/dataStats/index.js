@@ -13,6 +13,7 @@
 const { ipcMain } = require("electron");
 const { collectAccount } = require("./collector");
 const store = require("./store");
+const { changeData } = require("../../server/utils");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -26,24 +27,25 @@ async function collectAccounts(accounts, sender) {
 
   // 建立 accountKey → 显示名映射（真名 displayName 优先，回退 accountName）。
   // 失败时采集还没跑完拿不到 nickname，靠这张表让通知/记录能分清是哪个号。
-  const nameByAccount = new Map();
-  try {
-    const res = changeData({ fileName: "account", type: "get", item: { page: 1, pageSize: 9999 } });
-    const data = (res && res.data) || {};
-    for (const rows of Object.values(data)) {
-      for (const row of rows || []) {
-        if (!row) continue;
-        const key = String(row.accountKey || "").trim();
-        const name = String(row.displayName || row.accountName || "").trim();
-        if (key && name) nameByAccount.set(`${key}__${row.pt || ""}`, name);
-      }
-    }
-  } catch (_) {}
-  const displayNameOf = (acc) =>
-    nameByAccount.get(`${acc.accountKey || ""}__${acc.platform || ""}`) ||
-    String(acc.accountName || "").trim() ||
-    String(acc.accountKey || "").trim() ||
+  // 纯逻辑抽到 shared/collectDisplayName.js，便于单测覆盖回退顺序。
+  let buildNameMap = () => new Map();
+  let resolveAccountDisplayName = (_, acc) =>
+    String((acc && acc.accountName) || "").trim() ||
+    [acc && acc.group, acc && acc.platform].filter(Boolean).join("/") ||
     "未知账号";
+  let nameMap = new Map();
+  try {
+    const mod = await import("../../../shared/collectDisplayName.js");
+    buildNameMap = mod.buildNameMap;
+    resolveAccountDisplayName = mod.resolveAccountDisplayName;
+    const res = changeData({ fileName: "account", type: "get", item: { page: 1, pageSize: 9999 } });
+    nameMap = buildNameMap((res && res.data) || {});
+    console.log(`[dataStats] 账号显示名映射: ${nameMap.size} 条`);
+  } catch (e) {
+    // 映射构建失败不影响采集，只是显示名回退到分组/平台
+    console.warn("[dataStats] 账号显示名映射构建失败:", e && e.message);
+  }
+  const displayNameOf = (acc) => resolveAccountDisplayName(nameMap, acc);
   for (let i = 0; i < total; i++) {
     if (cancelled) break;
     const acc = accounts[i];
